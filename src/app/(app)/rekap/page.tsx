@@ -9,7 +9,6 @@ import { KategoriBadge } from "@/components/status-badge";
 
 export default function RekapPage() {
   const { currentUser, monev, dudi, addAudit } = useMonevStore();
-
   const submitted = useMemo(() => monev.filter((m) => m.status !== "draft"), [monev]);
 
   const perDudi = useMemo(() => {
@@ -23,21 +22,6 @@ export default function RekapPage() {
     });
   }, [dudi, submitted]);
 
-  const kesenjanganCounts = useMemo(() => {
-    const map: Record<string, number> = {
-      Sesuai: 0,
-      "Perlu diperkuat": 0,
-      "Perlu ditinjau": 0,
-      "Perlu ditambahkan": 0,
-    };
-    submitted.forEach((m) => {
-      m.sinkronisasi.forEach((s) => {
-        map[s.status] = (map[s.status] ?? 0) + 1;
-      });
-    });
-    return Object.entries(map);
-  }, [submitted]);
-
   if (currentUser?.role !== "admin") {
     return <p className="text-sm text-danger">Halaman ini khusus admin.</p>;
   }
@@ -47,17 +31,17 @@ export default function RekapPage() {
       "rekap-monev-pkl-makn-ende.csv",
       [
         "ID",
-        "Tanggal",
-        "Murid",
+        "Tanggal Monitoring",
+        "Siswa",
         "NIS",
         "Kelas",
         "Kompetensi",
-        "DUDI",
+        "Bidang DKV",
+        "DU/DI",
         "Status",
-        "Hard Skill",
-        "Soft Skill",
-        "Sinkronisasi",
-        "Kualitas PKL",
+        "Monitoring Umum (1-5)",
+        "Kompetensi (1-5)",
+        "Sikap Kerja (1-5)",
         "Nilai Akhir",
         "Kategori",
       ],
@@ -67,13 +51,13 @@ export default function RekapPage() {
         m.muridNama,
         m.muridNis,
         m.muridKelas,
-        m.kompetensiKeahlian,
+        m.kompetensiKode,
+        m.bidangDkv,
         m.dudiNama,
         m.status,
-        formatScore(m.hasil.hardSkill),
-        formatScore(m.hasil.softSkill),
-        formatScore(m.hasil.sinkronisasi),
-        formatScore(m.hasil.kualitasPkl),
+        formatScore(m.hasil.monitoringUmum),
+        formatScore(m.hasil.kompetensi),
+        formatScore(m.hasil.sikapKerja),
         formatScore(m.hasil.nilaiAkhir),
         m.hasil.kategori ?? "",
       ])
@@ -89,7 +73,7 @@ export default function RekapPage() {
             Rekap & Analitik
           </h1>
           <p className="text-sm text-ink-muted mt-1">
-            Ringkasan nilai per DUDI, peta kesenjangan kurikulum, dan ekspor CSV aman.
+            Ringkasan nilai per DU/DI dan ekspor CSV aman (skala 1–5, bobot 20/60/20).
           </p>
         </div>
         <button
@@ -102,53 +86,32 @@ export default function RekapPage() {
         </button>
       </header>
 
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 rounded-lg border border-border overflow-hidden">
-          <div className="bg-surface-soft px-5 py-3 border-b border-border">
-            <h2 className="font-display text-base font-semibold text-ink">
-              Rata-rata Nilai per DUDI
-            </h2>
-          </div>
-          <table className="w-full text-sm text-left">
-            <thead>
-              <tr className="border-b border-border text-xs text-ink-muted">
-                <th className="px-5 py-2.5">DUDI / Instansi</th>
-                <th className="px-5 py-2.5 text-right">Kunjungan</th>
-                <th className="px-5 py-2.5 text-right">Rata-rata</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {perDudi.map((row) => (
-                <tr key={row.dudi}>
-                  <td className="px-5 py-3 font-medium text-ink">{row.dudi}</td>
-                  <td className="px-5 py-3 text-right font-mono tabular-nums">{row.jumlah}</td>
-                  <td className="px-5 py-3 text-right font-mono font-semibold text-accent-text tabular-nums">
-                    {formatScore(row.rataRata, 1)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="lg:col-span-5 rounded-lg border border-border p-5 space-y-4">
+      <section className="rounded-lg border border-border overflow-hidden">
+        <div className="bg-surface-soft px-5 py-3 border-b border-border">
           <h2 className="font-display text-base font-semibold text-ink">
-            Peta Kesenjangan Kurikulum
+            Rata-rata Nilai per DU/DI
           </h2>
-          <p className="text-xs text-ink-muted">
-            Frekuensi status sinkronisasi dari seluruh laporan terkirim.
-          </p>
-          <ul className="space-y-3">
-            {kesenjanganCounts.map(([status, count]) => (
-              <li key={status} className="flex items-center justify-between text-sm">
-                <span className="text-ink">{status}</span>
-                <span className="font-mono font-semibold text-ink tabular-nums bg-surface-soft border border-border px-2.5 py-0.5 rounded">
-                  {count}
-                </span>
-              </li>
-            ))}
-          </ul>
         </div>
+        <table className="w-full text-sm text-left">
+          <thead>
+            <tr className="border-b border-border text-xs text-ink-muted">
+              <th className="px-5 py-2.5">DU/DI / Instansi</th>
+              <th className="px-5 py-2.5 text-right">Kunjungan</th>
+              <th className="px-5 py-2.5 text-right">Rata-rata</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {perDudi.map((row) => (
+              <tr key={row.dudi}>
+                <td className="px-5 py-3 font-medium text-ink">{row.dudi}</td>
+                <td className="px-5 py-3 text-right font-mono tabular-nums">{row.jumlah}</td>
+                <td className="px-5 py-3 text-right font-mono font-semibold text-accent-text tabular-nums">
+                  {formatScore(row.rataRata, 1)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section className="rounded-lg border border-border overflow-x-auto">
@@ -160,12 +123,12 @@ export default function RekapPage() {
         <table className="w-full text-sm text-left">
           <thead>
             <tr className="border-b border-border text-xs text-ink-muted">
-              <th className="px-4 py-2.5">Murid</th>
-              <th className="px-4 py-2.5">DUDI</th>
-              <th className="px-4 py-2.5 text-right">Hard</th>
-              <th className="px-4 py-2.5 text-right">Soft</th>
-              <th className="px-4 py-2.5 text-right">Sink</th>
-              <th className="px-4 py-2.5 text-right">PKL</th>
+              <th className="px-4 py-2.5">Siswa</th>
+              <th className="px-4 py-2.5">Kompetensi</th>
+              <th className="px-4 py-2.5">DU/DI</th>
+              <th className="px-4 py-2.5 text-right">Umum</th>
+              <th className="px-4 py-2.5 text-right">Komp</th>
+              <th className="px-4 py-2.5 text-right">Sikap</th>
               <th className="px-4 py-2.5 text-right">Akhir</th>
               <th className="px-4 py-2.5">Kategori</th>
             </tr>
@@ -174,11 +137,14 @@ export default function RekapPage() {
             {submitted.map((m) => (
               <tr key={m.id}>
                 <td className="px-4 py-2.5 font-medium text-ink">{m.muridNama}</td>
+                <td className="px-4 py-2.5 text-xs text-ink-muted">
+                  {m.kompetensiKode}
+                  {m.bidangDkv ? ` · ${m.bidangDkv}` : ""}
+                </td>
                 <td className="px-4 py-2.5 text-ink-muted">{m.dudiNama}</td>
-                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.hardSkill, 1)}</td>
-                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.softSkill, 1)}</td>
-                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.sinkronisasi, 1)}</td>
-                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.kualitasPkl, 1)}</td>
+                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.monitoringUmum, 1)}</td>
+                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.kompetensi, 1)}</td>
+                <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatScore(m.hasil.sikapKerja, 1)}</td>
                 <td className="px-4 py-2.5 text-right font-mono font-semibold text-ink tabular-nums">{formatScore(m.hasil.nilaiAkhir, 1)}</td>
                 <td className="px-4 py-2.5"><KategoriBadge kategori={m.hasil.kategori} /></td>
               </tr>

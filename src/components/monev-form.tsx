@@ -4,50 +4,45 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Plus,
+  Lock,
   Printer,
   RotateCcw,
   Save,
-  Trash2,
 } from "lucide-react";
 import {
-  CATATAN_KHUSUS_HARD_SKILL,
-  CATATAN_KHUSUS_SOFT_SKILL,
-  INDIKATOR_HARD_SKILL,
-  INDIKATOR_KUALITAS_PKL,
-  INDIKATOR_SOFT_SKILL,
-  PANDUAN_STATUS_SINKRONISASI,
-  SKALA_TUNGGAL,
-  type DigunakanDiDudi,
+  DAFTAR_BIDANG_DKV,
+  SKALA_PENILAIAN,
+  type BidangDkv,
+  type IndikatorItem,
+  type KompetensiKode,
   type SkalaNilai,
-  type StatusSinkronisasi,
 } from "@/lib/instrument";
-import { hitungRekap } from "@/lib/scoring";
+import { hitungRekapMonev } from "@/lib/scoring";
 import { useMonevStore } from "@/lib/store";
-import type { MonevRecord, RekomendasiRow, SinkronisasiRow } from "@/lib/types";
+import type { MonevRecord } from "@/lib/types";
 import { cn, formatScore, todayInputDate } from "@/lib/utils";
 import { KategoriBadge, StatusMonevBadge } from "./status-badge";
 
 const STEPS = [
   "Identitas",
-  "Hard Skill",
-  "Soft Skill",
-  "Sinkronisasi",
-  "Kualitas PKL",
-  "Rekap & Tindak Lanjut",
+  "Monitoring Umum",
+  "Kompetensi",
+  "Sikap Kerja",
+  "Ringkasan",
 ];
 
-function emptyRecord(ownerUid: string, ownerNama: string, nip: string): MonevRecord {
+function emptyRecord(ownerUid: string, ownerNama: string): MonevRecord {
   const today = todayInputDate();
   return {
     id: `mv-${Date.now()}`,
     ownerUid,
     ownerNama,
     status: "draft",
-    configVersion: 1,
+    configVersion: 2,
     dudiId: "",
     dudiNama: "",
     dudiAlamat: "",
@@ -57,46 +52,28 @@ function emptyRecord(ownerUid: string, ownerNama: string, nip: string): MonevRec
     muridNama: "",
     muridNis: "",
     muridKelas: "",
-    kompetensiKeahlian: "",
+    kompetensiKode: "PPLG",
+    kompetensiKeahlian: "Pengembangan Perangkat Lunak dan Gim",
+    bidangDkv: "",
     tanggal: today,
     periodePkl: "Agustus–Desember 2026",
-    mingguKe: "1",
-    evaluatorNama: ownerNama,
-    evaluatorNip: nip,
     guruPendamping: "",
-    hardSkill: Object.fromEntries(INDIKATOR_HARD_SKILL.map((i) => [i.id, { skor: null, catatan: "" }])),
-    hardSkillCatatan: {},
-    softSkill: Object.fromEntries(INDIKATOR_SOFT_SKILL.map((i) => [i.id, { skor: null, catatan: "" }])),
-    softSkillCatatan: {},
-    sinkronisasi: [
-      {
-        id: "s-1",
-        materiMadrasah: "",
-        digunakanDiDudi: "Ya",
-        contohTugas: "",
-        status: "Sesuai",
-        rekomendasi: "",
-      },
-    ],
-    teknologiBelumAda: "",
-    kualitasPkl: Object.fromEntries(INDIKATOR_KUALITAS_PKL.map((i) => [i.id, { skor: null, catatan: "" }])),
-    kualitasCatatan: "",
-    catatanTambahan: {
-      kekuatan: "",
-      kelemahan: "",
-      buktiPeningkatan: "",
-      kesenjangan: "",
-      masukanDudi: "",
+    monitoringUmum: {},
+    catatanUmum: "",
+    kompetensiSkor: {},
+    catatanKompetensi: "",
+    sikapKerja: {},
+    catatanSikap: {
+      kelebihan: "",
+      kekurangan: "",
+      rekomendasi: "",
     },
     rekomendasi: [],
-    kesimpulanKoreksi: "",
-    kesimpulanAlasan: "",
     tempatTanggal: `Ende, ${today}`,
     hasil: {
-      hardSkill: null,
-      softSkill: null,
-      sinkronisasi: null,
-      kualitasPkl: null,
+      monitoringUmum: null,
+      kompetensi: null,
+      sikapKerja: null,
       nilaiAkhir: null,
       kategori: null,
     },
@@ -112,40 +89,108 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
   const [form, setForm] = useState<MonevRecord>(() =>
     initial
       ? initial
-      : emptyRecord(
-          currentUser?.uid ?? "anon",
-          currentUser?.displayName ?? "Evaluator",
-          currentUser?.nip ?? ""
-        )
+      : emptyRecord(currentUser?.uid ?? "anon", currentUser?.displayName ?? "Evaluator")
   );
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reopenReason, setReopenReason] = useState("");
 
   const isReadOnly =
     form.status === "submitted" && currentUser?.role !== "admin";
 
+  // Instrumen Bagian II berubah otomatis sesuai Kompetensi (PPLG / DKV + Bidang)
+  const activeKompetensiList: IndikatorItem[] = useMemo(() => {
+    if (form.kompetensiKode === "PPLG") return config.indikatorPplg;
+    if (form.bidangDkv === "Fotografi") return config.indikatorDkvFotografi;
+    if (form.bidangDkv === "Videografi") return config.indikatorDkvVideografi;
+    if (form.bidangDkv === "Desain Grafis") return config.indikatorDkvDesain;
+    return [];
+  }, [form.kompetensiKode, form.bidangDkv, config]);
+
   const rekap = useMemo(() => {
-    return hitungRekap({
-      hardSkill: config.indikatorHardSkill.map((i) => form.hardSkill[i.id]?.skor ?? null),
-      softSkill: config.indikatorSoftSkill.map((i) => form.softSkill[i.id]?.skor ?? null),
-      sinkronisasiStatuses: form.sinkronisasi.map((r) => r.status),
-      kualitasPkl: config.indikatorKualitasPkl.map((i) => form.kualitasPkl[i.id]?.skor ?? null),
+    return hitungRekapMonev({
+      monitoringUmum: config.indikatorMonitoringUmum.map(
+        (i) => form.monitoringUmum[i.id]?.skor ?? null
+      ),
+      kompetensi: activeKompetensiList.map(
+        (i) => form.kompetensiSkor[i.id]?.skor ?? null
+      ),
+      sikapKerja: config.indikatorSikapKerja.map(
+        (i) => form.sikapKerja[i.id]?.skor ?? null
+      ),
       bobot: config.bobot,
-      konversi: config.konversi,
       ambang: config.ambang,
     });
-  }, [form, config]);
+  }, [form, config, activeKompetensiList]);
+
+  // Validasi ketat per langkah: harus diisi semua dulu baru bisa klik Berikutnya
+  const stepValidation = useMemo(() => {
+    if (step === 0) {
+      const okIdentitas =
+        Boolean(form.muridId) &&
+        Boolean(form.dudiId) &&
+        Boolean(form.tanggal) &&
+        Boolean(form.dudiPembimbing.trim()) &&
+        (form.kompetensiKode === "PPLG" || Boolean(form.bidangDkv));
+      return {
+        valid: okIdentitas,
+        reason:
+          !form.muridId || !form.dudiId
+            ? "Pilih Murid dan DU/DI terlebih dahulu."
+            : form.kompetensiKode === "DKV" && !form.bidangDkv
+              ? "Pilih bidang pekerjaan DKV (Desain Grafis, Fotografi, atau Videografi)."
+              : !form.dudiPembimbing.trim()
+                ? "Isi nama mentor/pembimbing DU/DI."
+                : !form.tanggal
+                  ? "Isi tanggal monitoring."
+                  : "",
+      };
+    }
+    if (step === 1) {
+      const filled = config.indikatorMonitoringUmum.filter(
+        (i) => typeof form.monitoringUmum[i.id]?.skor === "number"
+      ).length;
+      const total = config.indikatorMonitoringUmum.length;
+      return {
+        valid: filled === total && total > 0,
+        reason: `Lengkapi semua indikator Monitoring Umum (${filled}/${total} terisi).`,
+      };
+    }
+    if (step === 2) {
+      const filled = activeKompetensiList.filter(
+        (i) => typeof form.kompetensiSkor[i.id]?.skor === "number"
+      ).length;
+      const total = activeKompetensiList.length;
+      return {
+        valid: filled === total && total > 0,
+        reason: `Lengkapi semua indikator kompetensi ${form.kompetensiKode}${form.bidangDkv ? ` – ${form.bidangDkv}` : ""} (${filled}/${total} terisi).`,
+      };
+    }
+    if (step === 3) {
+      const filled = config.indikatorSikapKerja.filter(
+        (i) => typeof form.sikapKerja[i.id]?.skor === "number"
+      ).length;
+      const total = config.indikatorSikapKerja.length;
+      return {
+        valid: filled === total && total > 0,
+        reason: `Lengkapi semua indikator Sikap Kerja (${filled}/${total} terisi).`,
+      };
+    }
+    return {
+      valid: rekap.siapSubmit,
+      reason: rekap.aspekKosong.length
+        ? `Belum lengkap: ${rekap.aspekKosong.join(", ")}.`
+        : "",
+    };
+  }, [step, form, config, activeKompetensiList, rekap]);
 
   const buildPayload = (status: MonevRecord["status"]): MonevRecord => ({
     ...form,
     status,
     configVersion: config.version,
     hasil: {
-      hardSkill: rekap.hardSkill.rataRata,
-      softSkill: rekap.softSkill.rataRata,
-      sinkronisasi: rekap.sinkronisasi.rataRata,
-      kualitasPkl: rekap.kualitasPkl.rataRata,
+      monitoringUmum: rekap.monitoringUmum.rataRata,
+      kompetensi: rekap.kompetensi.rataRata,
+      sikapKerja: rekap.sikapKerja.rataRata,
       nilaiAkhir: rekap.nilaiAkhir,
       kategori: rekap.kategori,
     },
@@ -154,7 +199,6 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
   });
 
   const handleSaveDraft = () => {
-    setErrorMsg(null);
     const payload = buildPayload(form.status === "reopened" ? "reopened" : "draft");
     upsertMonev(payload, "SAVE_DRAFT");
     setForm(payload);
@@ -163,22 +207,10 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
   };
 
   const handleSubmit = () => {
-    setErrorMsg(null);
-    if (!form.dudiId || !form.muridId) {
-      setErrorMsg("Pilih DUDI dan Murid pada langkah Identitas terlebih dahulu.");
-      setStep(0);
-      return;
-    }
-    if (!rekap.siapSubmit) {
-      setErrorMsg(
-        `Aspek berikut wajib memiliki minimal satu skor: ${rekap.aspekKosong.join(", ")}.`
-      );
-      return;
-    }
+    if (!rekap.siapSubmit) return;
     const payload = buildPayload("submitted");
     upsertMonev(payload, "SUBMIT_MONEV");
     setForm(payload);
-    setSavedMsg("Laporan berhasil dikirim.");
     router.push("/monev");
   };
 
@@ -205,7 +237,10 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
       muridNama: found.nama,
       muridNis: found.nis,
       muridKelas: found.kelas,
+      kompetensiKode: found.kompetensiKode,
       kompetensiKeahlian: found.kompetensiKeahlian,
+      bidangDkv: found.kompetensiKode === "DKV" ? prev.bidangDkv : "",
+      kompetensiSkor: {},
       periodePkl: found.periodePkl,
       dudiId: prev.dudiId || dudiMatch?.id || "",
       dudiNama: prev.dudiNama || dudiMatch?.nama || "",
@@ -215,31 +250,52 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
     }));
   };
 
-  const renderIndikatorList = (
-    section: "hardSkill" | "softSkill" | "kualitasPkl",
-    items: typeof INDIKATOR_HARD_SKILL
+  const handleKompetensiSwitch = (kode: KompetensiKode) => {
+    setForm((prev) => ({
+      ...prev,
+      kompetensiKode: kode,
+      kompetensiKeahlian:
+        kode === "PPLG"
+          ? "Pengembangan Perangkat Lunak dan Gim"
+          : "Desain Komunikasi Visual",
+      bidangDkv: kode === "DKV" ? prev.bidangDkv : "",
+      kompetensiSkor: {},
+    }));
+  };
+
+  const renderIndikatorTable = (
+    section: "monitoringUmum" | "kompetensiSkor" | "sikapKerja",
+    items: IndikatorItem[]
   ) => (
     <div className="space-y-4">
-      <div className="rounded-md bg-surface-soft border border-border p-3 text-xs text-ink-muted flex flex-wrap gap-x-5 gap-y-1.5">
-        {SKALA_TUNGGAL.map((s) => (
+      <div className="rounded-md bg-surface-soft border border-border px-4 py-2.5 text-xs text-ink-muted flex flex-wrap gap-x-5 gap-y-1">
+        {SKALA_PENILAIAN.map((s) => (
           <span key={s.nilai} title={s.deskripsi}>
             <strong className="font-mono text-ink">{s.nilai}</strong> = {s.label}
           </span>
         ))}
       </div>
-      {items.map((item) => {
-        const entry = form[section][item.id] ?? { skor: null, catatan: "" };
-        return (
-          <div key={item.id} className="rounded-lg border border-border p-4 space-y-3">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-              <p className="text-sm text-ink leading-relaxed">
-                <span className="font-mono text-xs text-ink-muted mr-2">
+
+      <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+        {items.map((item) => {
+          const entry = form[section][item.id] ?? { skor: null, catatan: "" };
+          const isFilled = typeof entry.skor === "number";
+          return (
+            <div
+              key={item.id}
+              className={cn(
+                "p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4 transition",
+                isFilled ? "bg-surface" : "bg-surface-soft/35"
+              )}
+            >
+              <p className="text-sm text-ink leading-relaxed max-w-2xl">
+                <span className="font-mono text-xs font-semibold text-ink-muted mr-2.5">
                   {item.nomor}.
                 </span>
                 {item.teks}
               </p>
               <div className="flex items-center gap-1.5 shrink-0">
-                {SKALA_TUNGGAL.map((s) => {
+                {SKALA_PENILAIAN.map((s) => {
                   const active = entry.skor === s.nilai;
                   return (
                     <button
@@ -260,7 +316,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                         "w-10 h-10 rounded-md border text-sm font-mono font-semibold transition",
                         active
                           ? "bg-accent border-accent text-white"
-                          : "bg-surface border-border text-ink hover:border-accent"
+                          : "bg-surface border-border text-ink hover:border-accent hover:text-accent-text"
                       )}
                     >
                       {s.nilai}
@@ -269,25 +325,9 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                 })}
               </div>
             </div>
-            <input
-              type="text"
-              disabled={isReadOnly}
-              value={entry.catatan}
-              onChange={(e) =>
-                setForm((prev) => ({
-                  ...prev,
-                  [section]: {
-                    ...prev[section],
-                    [item.id]: { ...entry, catatan: e.target.value },
-                  },
-                }))
-              }
-              placeholder="Bukti / catatan singkat indikator (opsional)"
-              className="w-full rounded border border-border bg-surface-soft px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted/70"
-            />
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 
@@ -297,8 +337,8 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="font-display text-2xl lg:text-3xl font-semibold text-ink">
-              {initial ? "Detail Instrumen Monev" : "Instrumen Monev Baru"}
+            <h1 className="font-display text-2xl lg:text-3xl font-semibold text-ink tracking-tight">
+              {initial ? "Detail Instrumen Monev" : "Instrumen Monev PKL"}
             </h1>
             <StatusMonevBadge status={form.status} />
           </div>
@@ -306,7 +346,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
             {savedMsg ? (
               <span className="text-accent-text font-medium">{savedMsg}</span>
             ) : (
-              "Isi setiap bagian secara bertahap; skor dihitung otomatis."
+              "Skala penilaian 1–5. Setiap bagian wajib dilengkapi sebelum melanjutkan."
             )}
           </p>
         </div>
@@ -314,7 +354,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
           {initial && (
             <Link
               href={`/monev/${form.id}/cetak`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium text-ink hover:border-accent"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-accent"
             >
               <Printer className="w-4 h-4" />
               Cetak
@@ -333,52 +373,55 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
         </div>
       </header>
 
-      {errorMsg && (
-        <div className="rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
-          {errorMsg}
-        </div>
-      )}
-
-      {/* Stepper (visualisasi saja, tidak bisa diklik) */}
-      <nav
-        aria-label="Tahapan pengisian"
-        className="flex overflow-x-auto gap-1.5 pb-1 select-none"
-      >
-        {STEPS.map((label, idx) => (
-          <div
-            key={label}
-            aria-current={step === idx ? "step" : undefined}
-            className={cn(
-              "px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap border transition",
-              step === idx
-                ? "bg-ink text-white border-ink"
-                : "bg-surface text-ink-muted border-border"
-            )}
-          >
-            <span className="font-mono mr-1.5">{idx + 1}.</span>
-            {label}
-          </div>
-        ))}
+      {/* Stepper Visual Saja (non-clickable) */}
+      <nav aria-label="Tahapan pengisian" className="grid grid-cols-5 gap-2 select-none">
+        {STEPS.map((label, idx) => {
+          const isCurrent = step === idx;
+          const isDone = idx < step;
+          return (
+            <div
+              key={label}
+              aria-current={isCurrent ? "step" : undefined}
+              className={cn(
+                "rounded-md border px-3 py-2.5 transition",
+                isCurrent
+                  ? "bg-ink text-white border-ink"
+                  : isDone
+                    ? "bg-accent-soft text-accent-text border-accent/30"
+                    : "bg-surface text-ink-muted border-border"
+              )}
+            >
+              <p className="font-mono text-[11px] opacity-80">Tahap {idx + 1}</p>
+              <p className="text-xs font-semibold truncate">{label}</p>
+            </div>
+          );
+        })}
       </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Area */}
-        <div className="lg:col-span-8 rounded-lg border border-border bg-surface p-5 lg:p-6 space-y-5">
+        <div className="lg:col-span-8 rounded-lg border border-border bg-surface p-6 space-y-6">
           {step === 0 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Identitas Kunjungan
-              </h2>
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-ink">
+                  A. Identitas Siswa dan DU/DI
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Pemilihan kompetensi keahlian otomatis menyesuaikan instrumen penilaian pada tahap 3.
+                </p>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">Murid yang dimonitor</span>
+                <label className="space-y-1.5 text-sm">
+                  <span className="font-medium text-ink">Nama Siswa</span>
                   <select
                     disabled={isReadOnly}
                     value={form.muridId}
                     onChange={(e) => handleSelectMurid(e.target.value)}
-                    className="w-full rounded-md border border-border bg-surface px-3 py-2"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   >
-                    <option value="">-- Pilih murid --</option>
+                    <option value="">— Pilih siswa —</option>
                     {murid.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.nama} ({m.kelas} · {m.nis})
@@ -386,15 +429,16 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     ))}
                   </select>
                 </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">DUDI / Instansi</span>
+
+                <label className="space-y-1.5 text-sm">
+                  <span className="font-medium text-ink">Nama DU/DI</span>
                   <select
                     disabled={isReadOnly}
                     value={form.dudiId}
                     onChange={(e) => handleSelectDudi(e.target.value)}
-                    className="w-full rounded-md border border-border bg-surface px-3 py-2"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   >
-                    <option value="">-- Pilih DUDI --</option>
+                    <option value="">— Pilih DU/DI —</option>
                     {dudi.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.nama}
@@ -402,44 +446,120 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     ))}
                   </select>
                 </label>
-                <label className="space-y-1 text-sm sm:col-span-2">
+
+                <div className="sm:col-span-2 space-y-2">
+                  <span className="text-sm font-medium text-ink">Kompetensi Keahlian</span>
+                  <div className="grid grid-cols-2 gap-3">
+                    {(["PPLG", "DKV"] as KompetensiKode[]).map((kode) => {
+                      const active = form.kompetensiKode === kode;
+                      return (
+                        <button
+                          key={kode}
+                          type="button"
+                          disabled={isReadOnly}
+                          onClick={() => handleKompetensiSwitch(kode)}
+                          className={cn(
+                            "rounded-md border px-4 py-3 text-left transition",
+                            active
+                              ? "border-accent bg-accent-soft text-ink"
+                              : "border-border bg-surface text-ink-muted hover:border-ink/40"
+                          )}
+                        >
+                          <p className="font-mono text-xs font-bold">{kode}</p>
+                          <p className="text-xs mt-0.5">
+                            {kode === "PPLG"
+                              ? "Pengembangan Perangkat Lunak & Gim"
+                              : "Desain Komunikasi Visual"}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Pilihan Khusus DKV */}
+                {form.kompetensiKode === "DKV" && (
+                  <div className="sm:col-span-2 rounded-md border border-border bg-surface-soft p-4 space-y-2.5">
+                    <p className="text-xs font-semibold text-ink">
+                      Khusus siswa DKV — Pilih bidang pekerjaan yang ditekuni
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {DAFTAR_BIDANG_DKV.map((bidang: BidangDkv) => {
+                        const active = form.bidangDkv === bidang;
+                        return (
+                          <button
+                            key={bidang}
+                            type="button"
+                            disabled={isReadOnly}
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                bidangDkv: bidang,
+                                kompetensiSkor: {},
+                              }))
+                            }
+                            className={cn(
+                              "rounded-md border px-3 py-2.5 text-xs font-semibold transition",
+                              active
+                                ? "bg-ink text-white border-ink"
+                                : "bg-surface text-ink border-border hover:border-accent"
+                            )}
+                          >
+                            {bidang}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <label className="space-y-1.5 text-sm">
                   <span className="font-medium text-ink">Tanggal monitoring</span>
                   <input
                     type="date"
                     disabled={isReadOnly}
                     value={form.tanggal}
                     onChange={(e) => setForm((p) => ({ ...p, tanggal: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   />
                 </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">Pimpinan DUDI</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.dudiPimpinan}
-                    onChange={(e) => setForm((p) => ({ ...p, dudiPimpinan: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
-                  />
-                </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">Pembimbing DUDI</span>
+
+                <label className="space-y-1.5 text-sm">
+                  <span className="font-medium text-ink">Nama Mentor / Pembimbing DU/DI</span>
                   <input
                     type="text"
                     disabled={isReadOnly}
                     value={form.dudiPembimbing}
-                    onChange={(e) => setForm((p) => ({ ...p, dudiPembimbing: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, dudiPembimbing: e.target.value }))
+                    }
+                    placeholder="Nama pembimbing di lokasi"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   />
                 </label>
-                <label className="space-y-1 text-sm sm:col-span-2">
-                  <span className="font-medium text-ink">Guru pembimbing / pendamping</span>
+
+                <label className="space-y-1.5 text-sm">
+                  <span className="font-medium text-ink">Periode PKL</span>
+                  <input
+                    type="text"
+                    disabled={isReadOnly}
+                    value={form.periodePkl}
+                    onChange={(e) => setForm((p) => ({ ...p, periodePkl: e.target.value }))}
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
+                  />
+                </label>
+
+                <label className="space-y-1.5 text-sm">
+                  <span className="font-medium text-ink">Guru Pendamping</span>
                   <input
                     type="text"
                     disabled={isReadOnly}
                     value={form.guruPendamping}
-                    onChange={(e) => setForm((p) => ({ ...p, guruPendamping: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, guruPendamping: e.target.value }))
+                    }
+                    placeholder="Opsional"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   />
                 </label>
               </div>
@@ -448,376 +568,140 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
 
           {step === 1 && (
             <div className="space-y-5">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Bagian 1 — Hard Skill Murid
-              </h2>
-              {renderIndikatorList("hardSkill", config.indikatorHardSkill)}
-              <div className="pt-4 border-t border-border space-y-3">
-                <h3 className="text-sm font-semibold text-ink">Catatan khusus evaluator</h3>
-                {CATATAN_KHUSUS_HARD_SKILL.map((c) => (
-                  <label key={c.key} className="block space-y-1 text-sm">
-                    <span className="text-ink-muted">{c.label}</span>
-                    <textarea
-                      rows={2}
-                      disabled={isReadOnly}
-                      value={form.hardSkillCatatan[c.key] ?? ""}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          hardSkillCatatan: { ...p.hardSkillCatatan, [c.key]: e.target.value },
-                        }))
-                      }
-                      className="w-full rounded-md border border-border px-3 py-2"
-                    />
-                  </label>
-                ))}
+              <div>
+                <h2 className="font-display text-xl font-semibold text-ink">
+                  C. Bagian I — Monitoring Umum dan Progres PKL ({config.bobot.monitoringUmum}%)
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Berikan penilaian berdasarkan pengamatan terhadap perkembangan siswa selama PKL.
+                </p>
               </div>
+              {renderIndikatorTable("monitoringUmum", config.indikatorMonitoringUmum)}
+              <label className="block space-y-1.5 text-sm pt-2">
+                <span className="font-medium text-ink">Catatan / Evaluasi Mentor</span>
+                <textarea
+                  rows={3}
+                  disabled={isReadOnly}
+                  value={form.catatanUmum}
+                  onChange={(e) => setForm((p) => ({ ...p, catatanUmum: e.target.value }))}
+                  className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                />
+              </label>
             </div>
           )}
 
           {step === 2 && (
             <div className="space-y-5">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Bagian 2 — Soft Skill Murid
-              </h2>
-              {renderIndikatorList("softSkill", config.indikatorSoftSkill)}
-              <div className="pt-4 border-t border-border space-y-3">
-                <h3 className="text-sm font-semibold text-ink">Catatan khusus evaluator</h3>
-                {CATATAN_KHUSUS_SOFT_SKILL.map((c) => (
-                  <label key={c.key} className="block space-y-1 text-sm">
-                    <span className="text-ink-muted">{c.label}</span>
-                    <textarea
-                      rows={2}
-                      disabled={isReadOnly}
-                      value={form.softSkillCatatan[c.key] ?? ""}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          softSkillCatatan: { ...p.softSkillCatatan, [c.key]: e.target.value },
-                        }))
-                      }
-                      className="w-full rounded-md border border-border px-3 py-2"
-                    />
-                  </label>
-                ))}
+              <div>
+                <h2 className="font-display text-xl font-semibold text-ink">
+                  D. Bagian II — Kompetensi {form.kompetensiKode}
+                  {form.bidangDkv ? ` (${form.bidangDkv})` : ""} ({config.bobot.kompetensi}%)
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Hanya menampilkan indikator sesuai kompetensi dan bidang yang dipilih pada tahap Identitas.
+                </p>
               </div>
+              {renderIndikatorTable("kompetensiSkor", activeKompetensiList)}
+              <label className="block space-y-1.5 text-sm pt-2">
+                <span className="font-medium text-ink">Catatan Mentor</span>
+                <textarea
+                  rows={3}
+                  disabled={isReadOnly}
+                  value={form.catatanKompetensi}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, catatanKompetensi: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                />
+              </label>
             </div>
           )}
 
           {step === 3 && (
             <div className="space-y-5">
-              <div className="flex items-center justify-between gap-2">
+              <div>
                 <h2 className="font-display text-xl font-semibold text-ink">
-                  Bagian 3 — Sinkronisasi Kurikulum
+                  E. Bagian III — Sikap Kerja dan Profesionalisme ({config.bobot.sikapKerja}%)
                 </h2>
-                {!isReadOnly && form.sinkronisasi.length < 20 && (
-                  <button
-                    type="button"
-                    onClick={() =>
+              </div>
+              {renderIndikatorTable("sikapKerja", config.indikatorSikapKerja)}
+              <div className="grid grid-cols-1 gap-3 pt-2">
+                <label className="block space-y-1 text-sm">
+                  <span className="font-medium text-ink">Kelebihan siswa</span>
+                  <textarea
+                    rows={2}
+                    disabled={isReadOnly}
+                    value={form.catatanSikap.kelebihan}
+                    onChange={(e) =>
                       setForm((p) => ({
                         ...p,
-                        sinkronisasi: [
-                          ...p.sinkronisasi,
-                          {
-                            id: `s-${Date.now()}`,
-                            materiMadrasah: "",
-                            digunakanDiDudi: "Ya",
-                            contohTugas: "",
-                            status: "Sesuai",
-                            rekomendasi: "",
-                          },
-                        ],
+                        catatanSikap: { ...p.catatanSikap, kelebihan: e.target.value },
                       }))
                     }
-                    className="inline-flex items-center gap-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:border-accent"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Tambah baris
-                  </button>
-                )}
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                  />
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span className="font-medium text-ink">Kekurangan siswa</span>
+                  <textarea
+                    rows={2}
+                    disabled={isReadOnly}
+                    value={form.catatanSikap.kekurangan}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        catatanSikap: { ...p.catatanSikap, kekurangan: e.target.value },
+                      }))
+                    }
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                  />
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span className="font-medium text-ink">Rekomendasi pengembangan</span>
+                  <textarea
+                    rows={2}
+                    disabled={isReadOnly}
+                    value={form.catatanSikap.rekomendasi}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        catatanSikap: { ...p.catatanSikap, rekomendasi: e.target.value },
+                      }))
+                    }
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
+                  />
+                </label>
               </div>
-
-              <div className="space-y-3">
-                {form.sinkronisasi.map((row: SinkronisasiRow, idx: number) => (
-                  <div
-                    key={row.id}
-                    className="rounded-lg border border-border bg-surface-soft/50 p-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono text-ink-muted">
-                        Baris {idx + 1}
-                      </span>
-                      {!isReadOnly && form.sinkronisasi.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setForm((p) => ({
-                              ...p,
-                              sinkronisasi: p.sinkronisasi.filter((r) => r.id !== row.id),
-                            }))
-                          }
-                          className="text-xs text-danger hover:underline inline-flex items-center gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Hapus
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        disabled={isReadOnly}
-                        placeholder="Materi/kompetensi di madrasah"
-                        value={row.materiMadrasah}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            sinkronisasi: p.sinkronisasi.map((r) =>
-                              r.id === row.id ? { ...r, materiMadrasah: e.target.value } : r
-                            ),
-                          }))
-                        }
-                        className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                      />
-                      <select
-                        disabled={isReadOnly}
-                        value={row.digunakanDiDudi}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            sinkronisasi: p.sinkronisasi.map((r) =>
-                              r.id === row.id
-                                ? { ...r, digunakanDiDudi: e.target.value as DigunakanDiDudi }
-                                : r
-                            ),
-                          }))
-                        }
-                        className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                      >
-                        <option value="Ya">Digunakan: Ya</option>
-                        <option value="Sebagian">Digunakan: Sebagian</option>
-                        <option value="Tidak">Digunakan: Tidak</option>
-                      </select>
-                      <select
-                        disabled={isReadOnly}
-                        value={row.status}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            sinkronisasi: p.sinkronisasi.map((r) =>
-                              r.id === row.id
-                                ? { ...r, status: e.target.value as StatusSinkronisasi }
-                                : r
-                            ),
-                          }))
-                        }
-                        title={PANDUAN_STATUS_SINKRONISASI[row.status]}
-                        className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                      >
-                        <option value="Sesuai">Sesuai (4)</option>
-                        <option value="Perlu diperkuat">Perlu diperkuat (3)</option>
-                        <option value="Perlu ditinjau">Perlu ditinjau (2)</option>
-                        <option value="Perlu ditambahkan">Perlu ditambahkan (1)</option>
-                      </select>
-                      <input
-                        type="text"
-                        disabled={isReadOnly}
-                        placeholder="Contoh tugas di DUDI"
-                        value={row.contohTugas}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            sinkronisasi: p.sinkronisasi.map((r) =>
-                              r.id === row.id ? { ...r, contohTugas: e.target.value } : r
-                            ),
-                          }))
-                        }
-                        className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <label className="block space-y-1 text-sm">
-                <span className="font-medium text-ink">
-                  Teknologi/alat/aplikasi/standar kerja DUDI yang belum ada di madrasah
-                </span>
-                <textarea
-                  rows={3}
-                  disabled={isReadOnly}
-                  value={form.teknologiBelumAda}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, teknologiBelumAda: e.target.value }))
-                  }
-                  className="w-full rounded-md border border-border px-3 py-2"
-                />
-              </label>
             </div>
           )}
 
           {step === 4 && (
             <div className="space-y-5">
               <h2 className="font-display text-xl font-semibold text-ink">
-                Bagian 4 — Kualitas Pelaksanaan PKL di DUDI
+                Ringkasan & Pengiriman Laporan
               </h2>
-              {renderIndikatorList("kualitasPkl", config.indikatorKualitasPkl)}
-              <label className="block space-y-1 text-sm pt-2">
-                <span className="font-medium text-ink">
-                  Catatan pelaksanaan (kendala, keselamatan, sarana, jadwal, pola online/offline)
-                </span>
-                <textarea
-                  rows={3}
-                  disabled={isReadOnly}
-                  value={form.kualitasCatatan}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, kualitasCatatan: e.target.value }))
-                  }
-                  className="w-full rounded-md border border-border px-3 py-2"
-                />
-              </label>
-            </div>
-          )}
-
-          {step === 5 && (
-            <div className="space-y-6">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Rekapitulasi & Tindak Lanjut
-              </h2>
-
-              <div className="grid grid-cols-1 gap-3">
-                {(
-                  [
-                    ["kekuatan", "Kekuatan utama"],
-                    ["kelemahan", "Kelemahan / permasalahan"],
-                    ["buktiPeningkatan", "Bukti peningkatan kompetensi"],
-                    ["kesenjangan", "Kesenjangan kompetensi / kurikulum"],
-                    ["masukanDudi", "Masukan utama DUDI"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="block space-y-1 text-sm">
-                    <span className="text-ink-muted">{label}</span>
-                    <textarea
-                      rows={2}
-                      disabled={isReadOnly}
-                      value={form.catatanTambahan[key]}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          catatanTambahan: {
-                            ...p.catatanTambahan,
-                            [key]: e.target.value,
-                          },
-                        }))
-                      }
-                      className="w-full rounded-md border border-border px-3 py-2"
-                    />
-                  </label>
-                ))}
-              </div>
-
-              {/* Rekomendasi Tindak Lanjut */}
-              <div className="space-y-3 pt-4 border-t border-border">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-ink">
-                    Rekomendasi tindak lanjut
-                  </h3>
-                  {!isReadOnly && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((p) => ({
-                          ...p,
-                          rekomendasi: [
-                            ...p.rekomendasi,
-                            {
-                              id: `r-${Date.now()}`,
-                              temuan: "",
-                              rekomendasi: "",
-                              penanggungJawab: "",
-                              targetWaktu: "",
-                              status: "Terbuka",
-                            },
-                          ],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 rounded border border-border px-2.5 py-1 text-xs font-medium hover:border-accent"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Tambah
-                    </button>
-                  )}
+              <div className="rounded-lg border border-border bg-surface-soft p-4 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-xs text-ink-muted">Siswa</p>
+                  <p className="font-semibold text-ink">{form.muridNama}</p>
                 </div>
-                {form.rekomendasi.map((r: RekomendasiRow) => (
-                  <div
-                    key={r.id}
-                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-border p-3 bg-surface-soft/50"
-                  >
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      placeholder="Temuan"
-                      value={r.temuan}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          rekomendasi: p.rekomendasi.map((x) =>
-                            x.id === r.id ? { ...x, temuan: e.target.value } : x
-                          ),
-                        }))
-                      }
-                      className="rounded border border-border bg-surface px-2.5 py-1.5 text-sm"
-                    />
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      placeholder="Rekomendasi"
-                      value={r.rekomendasi}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          rekomendasi: p.rekomendasi.map((x) =>
-                            x.id === r.id ? { ...x, rekomendasi: e.target.value } : x
-                          ),
-                        }))
-                      }
-                      className="rounded border border-border bg-surface px-2.5 py-1.5 text-sm"
-                    />
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      placeholder="Penanggung jawab"
-                      value={r.penanggungJawab}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          rekomendasi: p.rekomendasi.map((x) =>
-                            x.id === r.id ? { ...x, penanggungJawab: e.target.value } : x
-                          ),
-                        }))
-                      }
-                      className="rounded border border-border bg-surface px-2.5 py-1.5 text-sm"
-                    />
-                    <select
-                      value={r.status}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          rekomendasi: p.rekomendasi.map((x) =>
-                            x.id === r.id
-                              ? { ...x, status: e.target.value as RekomendasiRow["status"] }
-                              : x
-                          ),
-                        }))
-                      }
-                      className="rounded border border-border bg-surface px-2.5 py-1.5 text-sm"
-                    >
-                      <option value="Terbuka">Terbuka</option>
-                      <option value="Berjalan">Berjalan</option>
-                      <option value="Selesai">Selesai</option>
-                    </select>
-                  </div>
-                ))}
+                <div>
+                  <p className="text-xs text-ink-muted">DU/DI</p>
+                  <p className="font-semibold text-ink">{form.dudiNama}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ink-muted">Kompetensi</p>
+                  <p className="font-semibold text-ink">
+                    {form.kompetensiKode}
+                    {form.bidangDkv ? ` — ${form.bidangDkv}` : ""}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-ink-muted">Nilai Akhir</p>
+                  <p className="font-mono font-bold text-accent-text">
+                    {formatScore(rekap.nilaiAkhir, 1)} ({rekap.kategori ?? "-"})
+                  </p>
+                </div>
               </div>
 
               {currentUser?.role === "admin" && form.status === "submitted" && (
@@ -831,7 +715,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                       value={reopenReason}
                       onChange={(e) => setReopenReason(e.target.value)}
                       placeholder="Alasan membuka kembali laporan"
-                      className="flex-1 rounded border border-border px-3 py-1.5 text-sm"
+                      className="flex-1 rounded border border-border bg-surface text-ink px-3 py-1.5 text-sm"
                     />
                     <button
                       type="button"
@@ -852,13 +736,21 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
             </div>
           )}
 
-          {/* Bottom Nav */}
+          {/* Gate Warning */}
+          {!isReadOnly && !stepValidation.valid && (
+            <div className="flex items-center gap-2 rounded-md border border-border bg-surface-soft px-3.5 py-2.5 text-xs text-ink-muted">
+              <AlertCircle className="w-4 h-4 shrink-0 text-warning" />
+              <span>{stepValidation.reason}</span>
+            </div>
+          )}
+
+          {/* Bottom Navigation */}
           <div className="flex items-center justify-between pt-5 border-t border-border">
             <button
               type="button"
               disabled={step === 0}
               onClick={() => setStep((s) => Math.max(0, s - 1))}
-              className="inline-flex items-center gap-1 rounded-md border border-border px-4 py-2 text-sm font-medium text-ink disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-ink disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
               Sebelumnya
@@ -866,18 +758,21 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
             {step < STEPS.length - 1 ? (
               <button
                 type="button"
+                disabled={!isReadOnly && !stepValidation.valid}
                 onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-                className="inline-flex items-center gap-1 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink-soft"
+                className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-soft disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                Berikutnya
+                {!isReadOnly && !stepValidation.valid && <Lock className="w-3.5 h-3.5" />}
+                <span>Berikutnya</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
               !isReadOnly && (
                 <button
                   type="button"
+                  disabled={!rekap.siapSubmit}
                   onClick={handleSubmit}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-text"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-text disabled:opacity-40"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Kirim Laporan
@@ -887,7 +782,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
           </div>
         </div>
 
-        {/* Panel Rekap Skor Live (30% Gelap) */}
+        {/* Panel Skor Live (30% Gelap) */}
         <aside className="lg:col-span-4 rounded-lg bg-ink text-white p-6 space-y-5 lg:sticky lg:top-6">
           <div>
             <p className="text-xs text-white/65">Nilai Akhir Otomatis</p>
@@ -899,39 +794,41 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
             </div>
           </div>
 
-          <div className="space-y-2.5 text-sm border-t border-white/15 pt-4">
+          <div className="space-y-3 text-sm border-t border-white/15 pt-4">
             {[
-              { label: "Hard Skill", data: rekap.hardSkill },
-              { label: "Soft Skill", data: rekap.softSkill },
-              { label: "Sinkronisasi", data: rekap.sinkronisasi },
-              { label: "Kualitas PKL", data: rekap.kualitasPkl },
+              { label: "Monitoring Umum", data: rekap.monitoringUmum },
+              {
+                label: `Kompetensi ${form.kompetensiKode}`,
+                data: rekap.kompetensi,
+              },
+              { label: "Sikap Kerja", data: rekap.sikapKerja },
             ].map((row) => (
-              <div key={row.label} className="flex items-center justify-between">
-                <span className="text-white/80">
-                  {row.label}{" "}
-                  <span className="text-[11px] text-white/50">
-                    ({row.data.bobot}%)
+              <div key={row.label} className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-white/80">
+                    {row.label}{" "}
+                    <span className="text-[11px] text-white/50">
+                      ({row.data.bobot}%)
+                    </span>
                   </span>
-                </span>
-                <span className="font-mono tabular-nums text-white">
-                  {formatScore(row.data.rataRata, 2)} →{" "}
-                  <strong className="text-accent">
-                    {formatScore(row.data.nilaiBerbobot, 1)}
-                  </strong>
-                </span>
+                  <span className="font-mono text-xs tabular-nums text-white">
+                    {row.data.terisi}/{row.data.total} →{" "}
+                    <strong className="text-accent">
+                      {formatScore(row.data.nilaiBerbobot, 1)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-accent transition-all duration-300"
+                    style={{
+                      width: `${row.data.total ? (row.data.terisi / row.data.total) * 100 : 0}%`,
+                    }}
+                  />
+                </div>
               </div>
             ))}
           </div>
-
-          {!rekap.siapSubmit && (
-            <p className="text-xs text-white/70 border-t border-white/15 pt-3 leading-relaxed">
-              Belum siap kirim. Lengkapi minimal 1 skor pada:{" "}
-              <strong className="text-white">
-                {rekap.aspekKosong.join(", ")}
-              </strong>
-              .
-            </p>
-          )}
         </aside>
       </div>
     </div>

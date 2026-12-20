@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Printer, ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { KOP_RESMI } from "@/lib/instrument";
 import { useMonevStore } from "@/lib/store";
 import { formatScore, formatTanggalID } from "@/lib/utils";
@@ -19,6 +19,15 @@ export default function MonevCetakPage() {
       </div>
     );
   }
+
+  const kompList =
+    data.kompetensiKode === "PPLG"
+      ? config.indikatorPplg
+      : data.bidangDkv === "Fotografi"
+        ? config.indikatorDkvFotografi
+        : data.bidangDkv === "Videografi"
+          ? config.indikatorDkvVideografi
+          : config.indikatorDkvDesain;
 
   return (
     <div className="space-y-6 bg-surface">
@@ -47,55 +56,51 @@ export default function MonevCetakPage() {
         <p className="font-display text-lg font-bold text-ink">{KOP_RESMI.baris3}</p>
         <p className="text-xs text-ink-muted">{KOP_RESMI.alamat}</p>
         <p className="text-xs font-semibold text-accent-text pt-1">
-          INSTRUMEN MONITORING DAN EVALUASI PKL · {KOP_RESMI.tahunPelajaran}
+          INSTRUMEN MONITORING DAN EVALUASI PKL ({data.kompetensiKode}
+          {data.bidangDkv ? ` — ${data.bidangDkv}` : ""}) · {KOP_RESMI.tahunPelajaran}
         </p>
       </header>
 
-      {/* Identitas */}
+      {/* A. Identitas */}
       <section className="grid grid-cols-2 gap-x-8 gap-y-1.5 text-xs">
-        <div><strong>Murid:</strong> {data.muridNama} ({data.muridKelas})</div>
+        <div><strong>Nama Siswa:</strong> {data.muridNama} ({data.muridKelas})</div>
         <div><strong>NIS:</strong> <span className="font-mono">{data.muridNis}</span></div>
-        <div><strong>DUDI/Instansi:</strong> {data.dudiNama}</div>
-        <div><strong>Tanggal Kunjungan:</strong> {formatTanggalID(data.tanggal)}</div>
+        <div><strong>Nama DU/DI:</strong> {data.dudiNama}</div>
+        <div><strong>Tanggal Monitoring:</strong> {formatTanggalID(data.tanggal)}</div>
         <div><strong>Kompetensi Keahlian:</strong> {data.kompetensiKeahlian}</div>
-        <div><strong>Pembimbing DUDI:</strong> {data.dudiPembimbing}</div>
-        <div><strong>Evaluator:</strong> {data.evaluatorNama}</div>
-        <div><strong>Guru Pendamping:</strong> {data.guruPendamping || "-"}</div>
+        <div><strong>Mentor/Pembimbing DU/DI:</strong> {data.dudiPembimbing}</div>
       </section>
 
-      {/* Tabel Rekap Skor */}
+      {/* Rekapitulasi */}
       <section>
         <h2 className="text-sm font-bold border-b border-ink pb-1 mb-2">
-          Rekapitulasi Nilai Akhir
+          Rekapitulasi Nilai Akhir (Skala 1–5)
         </h2>
         <table className="w-full text-xs border-collapse border border-ink">
           <thead>
             <tr className="bg-surface-soft">
-              <th className="border border-ink px-2 py-1.5 text-left">Aspek</th>
-              <th className="border border-ink px-2 py-1.5 text-right">Rata-rata (1–4)</th>
+              <th className="border border-ink px-2 py-1.5 text-left">Bagian</th>
+              <th className="border border-ink px-2 py-1.5 text-right">Rata-rata (1–5)</th>
               <th className="border border-ink px-2 py-1.5 text-right">Bobot</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td className="border border-ink px-2 py-1.5">1. Hard Skill Murid</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.hardSkill)}</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">25%</td>
+              <td className="border border-ink px-2 py-1.5">Bagian I — Monitoring Umum & Progres PKL</td>
+              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.monitoringUmum)}</td>
+              <td className="border border-ink px-2 py-1.5 text-right font-mono">{config.bobot.monitoringUmum}%</td>
             </tr>
             <tr>
-              <td className="border border-ink px-2 py-1.5">2. Soft Skill Murid</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.softSkill)}</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">25%</td>
+              <td className="border border-ink px-2 py-1.5">
+                Bagian II — Kompetensi {data.kompetensiKode}{data.bidangDkv ? ` (${data.bidangDkv})` : ""}
+              </td>
+              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.kompetensi)}</td>
+              <td className="border border-ink px-2 py-1.5 text-right font-mono">{config.bobot.kompetensi}%</td>
             </tr>
             <tr>
-              <td className="border border-ink px-2 py-1.5">3. Sinkronisasi Kurikulum</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.sinkronisasi)}</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">25%</td>
-            </tr>
-            <tr>
-              <td className="border border-ink px-2 py-1.5">4. Kualitas Pelaksanaan PKL</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.kualitasPkl)}</td>
-              <td className="border border-ink px-2 py-1.5 text-right font-mono">25%</td>
+              <td className="border border-ink px-2 py-1.5">Bagian III — Sikap Kerja & Profesionalisme</td>
+              <td className="border border-ink px-2 py-1.5 text-right font-mono">{formatScore(data.hasil.sikapKerja)}</td>
+              <td className="border border-ink px-2 py-1.5 text-right font-mono">{config.bobot.sikapKerja}%</td>
             </tr>
             <tr className="font-bold">
               <td className="border border-ink px-2 py-2">Nilai Akhir / Kategori</td>
@@ -107,53 +112,52 @@ export default function MonevCetakPage() {
         </table>
       </section>
 
-      {/* Ringkasan Indikator */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px]">
+      {/* Detail Indikator */}
+      <section className="space-y-4 text-[11px]">
         <div>
-          <h3 className="font-bold border-b border-ink pb-0.5 mb-1">Hard Skill</h3>
-          {config.indikatorHardSkill.map((i) => (
+          <h3 className="font-bold border-b border-ink pb-0.5 mb-1">
+            Bagian I — Monitoring Umum & Progres PKL
+          </h3>
+          {config.indikatorMonitoringUmum.map((i) => (
             <div key={i.id} className="flex justify-between gap-2 py-0.5 border-b border-border">
               <span>{i.nomor}. {i.teks}</span>
-              <span className="font-mono font-bold">{data.hardSkill[i.id]?.skor ?? "-"}</span>
+              <span className="font-mono font-bold">{data.monitoringUmum[i.id]?.skor ?? "-"}</span>
             </div>
           ))}
         </div>
         <div>
-          <h3 className="font-bold border-b border-ink pb-0.5 mb-1">Soft Skill</h3>
-          {config.indikatorSoftSkill.map((i) => (
+          <h3 className="font-bold border-b border-ink pb-0.5 mb-1">
+            Bagian II — Kompetensi {data.kompetensiKode}{data.bidangDkv ? ` (${data.bidangDkv})` : ""}
+          </h3>
+          {kompList.map((i) => (
             <div key={i.id} className="flex justify-between gap-2 py-0.5 border-b border-border">
               <span>{i.nomor}. {i.teks}</span>
-              <span className="font-mono font-bold">{data.softSkill[i.id]?.skor ?? "-"}</span>
+              <span className="font-mono font-bold">{data.kompetensiSkor[i.id]?.skor ?? "-"}</span>
             </div>
           ))}
         </div>
         <div>
-          <h3 className="font-bold border-b border-ink pb-0.5 mb-1">Kualitas PKL</h3>
-          {config.indikatorKualitasPkl.map((i) => (
+          <h3 className="font-bold border-b border-ink pb-0.5 mb-1">
+            Bagian III — Sikap Kerja & Profesionalisme
+          </h3>
+          {config.indikatorSikapKerja.map((i) => (
             <div key={i.id} className="flex justify-between gap-2 py-0.5 border-b border-border">
               <span>{i.nomor}. {i.teks}</span>
-              <span className="font-mono font-bold">{data.kualitasPkl[i.id]?.skor ?? "-"}</span>
+              <span className="font-mono font-bold">{data.sikapKerja[i.id]?.skor ?? "-"}</span>
             </div>
           ))}
         </div>
       </section>
 
       {/* Pengesahan */}
-      <section className="grid grid-cols-3 gap-6 pt-8 text-xs text-center">
+      <section className="grid grid-cols-2 gap-6 pt-8 text-xs text-center">
         <div className="space-y-12">
-          <p>Mengetahui,<br />Pembimbing DUDI</p>
+          <p>Mengetahui,<br />Mentor / Pembimbing DU/DI</p>
           <p className="font-semibold underline">{data.dudiPembimbing}</p>
         </div>
         <div className="space-y-12">
-          <p>Guru Pendamping</p>
+          <p>{data.tempatTanggal}<br />Guru Pendamping</p>
           <p className="font-semibold underline">{data.guruPendamping || "........................"}</p>
-        </div>
-        <div className="space-y-12">
-          <p>{data.tempatTanggal}<br />Tim Evaluator</p>
-          <div>
-            <p className="font-semibold underline">{data.evaluatorNama}</p>
-            <p className="font-mono text-[10px]">NIP. {data.evaluatorNip || "-"}</p>
-          </div>
         </div>
       </section>
     </div>

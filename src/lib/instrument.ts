@@ -1,4 +1,7 @@
-export type SkalaNilai = 1 | 2 | 3 | 4;
+export type SkalaNilai = 1 | 2 | 3 | 4 | 5;
+
+export type KompetensiKode = "PPLG" | "DKV";
+export type BidangDkv = "Desain Grafis" | "Fotografi" | "Videografi";
 
 export type StatusSinkronisasi =
   | "Sesuai"
@@ -20,38 +23,47 @@ export interface SkalaDefinisi {
   deskripsi: string;
 }
 
-export const SKALA_TUNGGAL: SkalaDefinisi[] = [
+export const SKALA_PENILAIAN: SkalaDefinisi[] = [
   {
     nilai: 1,
-    label: "Perlu bimbingan",
-    deskripsi: "Belum mampu / belum memenuhi, perlu pendampingan intensif.",
+    label: "Sangat Kurang",
+    deskripsi:
+      "Belum mampu melaksanakan indikator meskipun telah diberikan arahan dan pendampingan.",
   },
   {
     nilai: 2,
-    label: "Cukup",
-    deskripsi: "Sebagian terpenuhi, masih butuh banyak arahan.",
+    label: "Kurang",
+    deskripsi:
+      "Belum mampu melaksanakan indikator dengan baik dan masih membutuhkan banyak bimbingan.",
   },
   {
     nilai: 3,
-    label: "Baik",
-    deskripsi: "Benar, sedikit arahan.",
+    label: "Cukup",
+    deskripsi:
+      "Mampu melaksanakan indikator, tetapi sesekali masih membutuhkan bimbingan.",
   },
   {
     nilai: 4,
-    label: "Sangat baik",
-    deskripsi: "Mandiri, konsisten, memenuhi/melampaui standar.",
+    label: "Baik",
+    deskripsi:
+      "Mampu melaksanakan indikator dengan baik, dengan sedikit arahan.",
+  },
+  {
+    nilai: 5,
+    label: "Sangat Baik",
+    deskripsi:
+      "Mampu melaksanakan indikator secara mandiri, konsisten, dan dengan hasil sangat baik.",
   },
 ];
 
-export const PANDUAN_STATUS_SINKRONISASI: Record<StatusSinkronisasi, string> = {
-  Sesuai: "Diajarkan dan digunakan di DUDI. Pertahankan dalam kurikulum.",
-  "Perlu diperkuat":
-    "Diajarkan tetapi penguasaan belum cukup. Tambah jam praktik atau proyek.",
-  "Perlu ditambahkan":
-    "Dibutuhkan DUDI tetapi belum diajarkan di madrasah.",
-  "Perlu ditinjau":
-    "Diajarkan tetapi kurang relevan di DUDI. Kaji dulu, jangan langsung dihapus.",
-};
+// Alias kompatibilitas
+export const SKALA_TUNGGAL = SKALA_PENILAIAN;
+
+export const DAFTAR_BIDANG_DKV: BidangDkv[] = [
+  "Desain Grafis",
+  "Fotografi",
+  "Videografi",
+];
 
 export interface IndikatorItem {
   id: string;
@@ -59,59 +71,214 @@ export interface IndikatorItem {
   teks: string;
 }
 
-export const INDIKATOR_HARD_SKILL: IndikatorItem[] = [
-  { id: "hs1", nomor: 1, teks: "Penguasaan keterampilan teknis sesuai kompetensi keahlian." },
-  { id: "hs2", nomor: 2, teks: "Kemampuan menggunakan alat, perangkat, aplikasi, atau teknologi kerja." },
-  { id: "hs3", nomor: 3, teks: "Kemampuan menyelesaikan tugas sesuai bidang pekerjaan." },
-  { id: "hs4", nomor: 4, teks: "Kemampuan mengidentifikasi dan memecahkan masalah teknis." },
-  { id: "hs5", nomor: 5, teks: "Kualitas dan ketelitian hasil pekerjaan." },
-  { id: "hs6", nomor: 6, teks: "Kemampuan memahami dan mengikuti instruksi teknis dari pembimbing." },
-  { id: "hs7", nomor: 7, teks: "Kemampuan mengembangkan ide atau menghasilkan solusi kreatif dalam pekerjaan." },
-  { id: "hs8", nomor: 8, teks: "Kemampuan menerapkan pengetahuan dari sekolah ke pekerjaan nyata." },
+// BAGIAN I – MONITORING UMUM DAN PROGRES PKL (20%)
+export const INDIKATOR_MONITORING_UMUM: IndikatorItem[] = [
+  {
+    id: "mu1",
+    nomor: 1,
+    teks: "Siswa memahami tujuan dan ruang lingkup kegiatan PKL yang dilaksanakan.",
+  },
+  {
+    id: "mu2",
+    nomor: 2,
+    teks: "Siswa terlibat aktif dalam kegiatan dan proses pembelajaran selama PKL.",
+  },
+  {
+    id: "mu3",
+    nomor: 3,
+    teks: "Siswa menunjukkan perkembangan pengetahuan dan pemahaman terhadap bidang pekerjaan selama PKL.",
+  },
+  {
+    id: "mu4",
+    nomor: 4,
+    teks: "Siswa mampu mengaitkan pengetahuan yang diperoleh di madrasah dengan pelaksanaan pekerjaan di DU/DI.",
+  },
+  {
+    id: "mu5",
+    nomor: 5,
+    teks: "Siswa mencapai target pembelajaran atau hasil kegiatan PKL yang telah ditetapkan.",
+  },
 ];
 
-export const CATATAN_KHUSUS_HARD_SKILL = [
-  { key: "perkembangan", label: "Perkembangan kemampuan teknis sejak awal PKL" },
-  { key: "alat", label: "Penggunaan alat/aplikasi dengan contoh nyata" },
-  { key: "kualitas", label: "Kualitas hasil (ketepatan, kerapian, kesesuaian standar DUDI)" },
-  { key: "kemandirian", label: "Kemandirian & penanganan kendala teknis" },
-  { key: "kesesuaian", label: "Kesesuaian kompetensi madrasah dengan kebutuhan DUDI & yang perlu ditingkatkan" },
-] as const;
-
-export const INDIKATOR_SOFT_SKILL: IndikatorItem[] = [
-  { id: "ss1", nomor: 1, teks: "Kedisiplinan dan ketepatan waktu." },
-  { id: "ss2", nomor: 2, teks: "Tanggung jawab terhadap tugas." },
-  { id: "ss3", nomor: 3, teks: "Kemandirian." },
-  { id: "ss4", nomor: 4, teks: "Komunikasi dengan pembimbing, rekan, atau klien." },
-  { id: "ss5", nomor: 5, teks: "Kerja sama tim." },
-  { id: "ss6", nomor: 6, teks: "Adaptasi lingkungan dan budaya kerja." },
-  { id: "ss7", nomor: 7, teks: "Inisiatif dan kemauan belajar hal baru." },
-  { id: "ss8", nomor: 8, teks: "Etika, sopan santun, dan profesionalisme." },
-  { id: "ss9", nomor: 9, teks: "Kemampuan menerima kritik, saran, dan arahan." },
-  { id: "ss10", nomor: 10, teks: "Ketekunan dan konsistensi." },
+// BAGIAN II – KOMPETENSI KEAHLIAN (60%)
+// 1. PPLG
+export const INDIKATOR_PPLG: IndikatorItem[] = [
+  {
+    id: "pplg1",
+    nomor: 1,
+    teks: "Siswa mampu menganalisis kebutuhan pengguna dalam pengembangan website atau aplikasi.",
+  },
+  {
+    id: "pplg2",
+    nomor: 2,
+    teks: "Siswa mampu membuat rancangan sistem, seperti flowchart, ERD, dan alur proses aplikasi.",
+  },
+  {
+    id: "pplg3",
+    nomor: 3,
+    teks: "Siswa mampu merancang antarmuka (UI) website atau aplikasi sesuai kebutuhan.",
+  },
+  {
+    id: "pplg4",
+    nomor: 4,
+    teks: "Siswa mampu mengembangkan website menggunakan bahasa pemrograman dan teknologi yang sesuai.",
+  },
+  {
+    id: "pplg5",
+    nomor: 5,
+    teks: "Siswa mampu membuat, mengelola, dan menghubungkan basis data dengan website atau aplikasi.",
+  },
+  {
+    id: "pplg6",
+    nomor: 6,
+    teks: "Siswa mampu menyusun skenario pengujian dan menguji fungsi-fungsi website atau aplikasi.",
+  },
+  {
+    id: "pplg7",
+    nomor: 7,
+    teks: "Siswa mampu mengidentifikasi kesalahan (bug) atau ketidaksesuaian fungsi pada aplikasi.",
+  },
+  {
+    id: "pplg8",
+    nomor: 8,
+    teks: "Siswa mampu memperbaiki aplikasi berdasarkan hasil pengujian.",
+  },
+  {
+    id: "pplg9",
+    nomor: 9,
+    teks: "Siswa mampu melakukan pemeliharaan serta menyusun dokumentasi hasil pengembangan website atau aplikasi.",
+  },
 ];
 
-export const CATATAN_KHUSUS_SOFT_SKILL = [
-  { key: "kedisiplinan", label: "Kedisiplinan dan kehadiran" },
-  { key: "tanggungJawab", label: "Tanggung jawab & kemandirian" },
-  { key: "komunikasi", label: "Komunikasi & kerja sama tim" },
-  { key: "sikapArahan", label: "Sikap dalam menerima arahan, kritik, dan saran" },
-  { key: "peningkatan", label: "Kelebihan & soft skill yang perlu ditingkatkan" },
-] as const;
-
-export const INDIKATOR_KUALITAS_PKL: IndikatorItem[] = [
-  { id: "kp1", nomor: 1, teks: "Pekerjaan murid relevan dengan kompetensi keahlian." },
-  { id: "kp2", nomor: 2, teks: "Murid terlibat pekerjaan atau proyek nyata." },
-  { id: "kp3", nomor: 3, teks: "Tugas diberikan bertahap sesuai perkembangan murid." },
-  { id: "kp4", nomor: 4, teks: "Ada pembimbing DUDI yang jelas." },
-  { id: "kp5", nomor: 5, teks: "Pembimbing memberi arahan dan umpan balik." },
-  { id: "kp6", nomor: 6, teks: "Ada evaluasi berkala dari DUDI." },
-  { id: "kp7", nomor: 7, teks: "Lingkungan kerja mendukung belajar dan keselamatan murid." },
-  { id: "kp8", nomor: 8, teks: "Komunikasi DUDI–madrasah berjalan baik." },
-  { id: "kp9", nomor: 9, teks: "Monitoring guru/pembimbing madrasah terlaksana." },
-  { id: "kp10", nomor: 10, teks: "Kegiatan dan hasil PKL terdokumentasi baik." },
+// 2a. DKV – Bidang Desain Grafis
+export const INDIKATOR_DKV_DESAIN: IndikatorItem[] = [
+  {
+    id: "dkv_dg1",
+    nomor: 1,
+    teks: "Siswa mampu menghasilkan desain grafis, seperti poster, brosur, banner, dan konten media sosial.",
+  },
+  {
+    id: "dkv_dg2",
+    nomor: 2,
+    teks: "Siswa mampu mengoperasikan aplikasi desain grafis sesuai kebutuhan pekerjaan.",
+  },
+  {
+    id: "dkv_dg3",
+    nomor: 3,
+    teks: "Siswa mampu menerapkan prinsip desain, seperti komposisi, tipografi, warna, dan tata letak.",
+  },
+  {
+    id: "dkv_dg4",
+    nomor: 4,
+    teks: "Siswa mampu mengembangkan ide kreatif menjadi karya desain.",
+  },
+  {
+    id: "dkv_dg5",
+    nomor: 5,
+    teks: "Siswa mampu menghasilkan desain yang sesuai dengan arahan dan kebutuhan DU/DI.",
+  },
 ];
 
+// 2b. DKV – Bidang Fotografi
+export const INDIKATOR_DKV_FOTOGRAFI: IndikatorItem[] = [
+  {
+    id: "dkv_ft1",
+    nomor: 1,
+    teks: "Siswa mampu mengoperasikan kamera untuk kebutuhan fotografi.",
+  },
+  {
+    id: "dkv_ft2",
+    nomor: 2,
+    teks: "Siswa mampu menerapkan teknik pengambilan gambar dengan memperhatikan komposisi, sudut pengambilan, dan pencahayaan.",
+  },
+  {
+    id: "dkv_ft3",
+    nomor: 3,
+    teks: "Siswa mampu menentukan objek dan menghasilkan foto sesuai kebutuhan.",
+  },
+  {
+    id: "dkv_ft4",
+    nomor: 4,
+    teks: "Siswa mampu melakukan penyuntingan atau pengolahan hasil foto.",
+  },
+  {
+    id: "dkv_ft5",
+    nomor: 5,
+    teks: "Siswa mampu menghasilkan foto berkualitas sesuai arahan dan kebutuhan DU/DI.",
+  },
+];
+
+// 2c. DKV – Bidang Videografi
+export const INDIKATOR_DKV_VIDEOGRAFI: IndikatorItem[] = [
+  {
+    id: "dkv_vd1",
+    nomor: 1,
+    teks: "Siswa mampu mengoperasikan kamera atau perangkat perekam video.",
+  },
+  {
+    id: "dkv_vd2",
+    nomor: 2,
+    teks: "Siswa mampu menerapkan teknik pengambilan video dengan memperhatikan komposisi, sudut kamera, dan pencahayaan.",
+  },
+  {
+    id: "dkv_vd3",
+    nomor: 3,
+    teks: "Siswa mampu membuat konsep atau storyboard untuk kebutuhan produksi video.",
+  },
+  {
+    id: "dkv_vd4",
+    nomor: 4,
+    teks: "Siswa mampu menyunting video menggunakan aplikasi editing.",
+  },
+  {
+    id: "dkv_vd5",
+    nomor: 5,
+    teks: "Siswa mampu menghasilkan video yang menarik dan sesuai kebutuhan DU/DI.",
+  },
+];
+
+// BAGIAN III – PENILAIAN SIKAP KERJA DAN PROFESIONALISME (20%)
+export const INDIKATOR_SIKAP_KERJA: IndikatorItem[] = [
+  {
+    id: "sk1",
+    nomor: 1,
+    teks: "Siswa hadir tepat waktu dan mematuhi jam kerja yang berlaku.",
+  },
+  {
+    id: "sk2",
+    nomor: 2,
+    teks: "Siswa bertanggung jawab dalam menyelesaikan tugas yang diberikan.",
+  },
+  {
+    id: "sk3",
+    nomor: 3,
+    teks: "Siswa menunjukkan inisiatif serta kemauan untuk belajar dan mencoba hal baru.",
+  },
+  {
+    id: "sk4",
+    nomor: 4,
+    teks: "Siswa mampu bekerja sama dan berkomunikasi dengan mentor maupun rekan kerja.",
+  },
+  {
+    id: "sk5",
+    nomor: 5,
+    teks: "Siswa menunjukkan sikap sopan, menghargai orang lain, dan mematuhi aturan DU/DI.",
+  },
+];
+
+export const DEFAULT_BOBOT_MONEV = {
+  monitoringUmum: 20,
+  kompetensi: 60,
+  sikapKerja: 20,
+};
+
+export const DEFAULT_AMBANG_KATEGORI = {
+  sangatEfektif: 86,
+  efektif: 76,
+  cukupEfektif: 60,
+};
+
+// Kompatibilitas lama
 export const DEFAULT_BOBOT = {
   hardSkill: 25,
   softSkill: 25,
@@ -124,12 +291,6 @@ export const DEFAULT_KONVERSI_SINKRONISASI: Record<StatusSinkronisasi, number> =
   "Perlu diperkuat": 3,
   "Perlu ditinjau": 2,
   "Perlu ditambahkan": 1,
-};
-
-export const DEFAULT_AMBANG_KATEGORI = {
-  sangatEfektif: 86,
-  efektif: 76,
-  cukupEfektif: 60,
 };
 
 export const KOP_RESMI = {

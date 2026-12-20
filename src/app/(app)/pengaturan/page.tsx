@@ -6,22 +6,36 @@ import type { IndikatorItem } from "@/lib/instrument";
 import { validasiTotalBobot } from "@/lib/scoring";
 import { useMonevStore } from "@/lib/store";
 
-type SectionKey = "hardSkill" | "softSkill" | "kualitasPkl";
+type SectionKey =
+  | "monitoringUmum"
+  | "pplg"
+  | "dkvDesain"
+  | "dkvFotografi"
+  | "dkvVideografi"
+  | "sikapKerja";
+
+const SECTION_META: Array<{ key: SectionKey; label: string; prefix: string }> = [
+  { key: "monitoringUmum", label: "Monitoring Umum", prefix: "mu" },
+  { key: "pplg", label: "PPLG", prefix: "pplg" },
+  { key: "dkvDesain", label: "DKV · Desain Grafis", prefix: "dkv_dg" },
+  { key: "dkvFotografi", label: "DKV · Fotografi", prefix: "dkv_ft" },
+  { key: "dkvVideografi", label: "DKV · Videografi", prefix: "dkv_vd" },
+  { key: "sikapKerja", label: "Sikap Kerja", prefix: "sk" },
+];
 
 export default function PengaturanPage() {
   const { currentUser, config, updateConfig } = useMonevStore();
   const [bobot, setBobot] = useState(config.bobot);
   const [ambang, setAmbang] = useState(config.ambang);
-  const [indikatorHardSkill, setIndikatorHardSkill] = useState<IndikatorItem[]>(
-    config.indikatorHardSkill
-  );
-  const [indikatorSoftSkill, setIndikatorSoftSkill] = useState<IndikatorItem[]>(
-    config.indikatorSoftSkill
-  );
-  const [indikatorKualitasPkl, setIndikatorKualitasPkl] = useState<IndikatorItem[]>(
-    config.indikatorKualitasPkl
-  );
-  const [activeSection, setActiveSection] = useState<SectionKey>("hardSkill");
+  const [sections, setSections] = useState<Record<SectionKey, IndikatorItem[]>>({
+    monitoringUmum: config.indikatorMonitoringUmum,
+    pplg: config.indikatorPplg,
+    dkvDesain: config.indikatorDkvDesain,
+    dkvFotografi: config.indikatorDkvFotografi,
+    dkvVideografi: config.indikatorDkvVideografi,
+    sikapKerja: config.indikatorSikapKerja,
+  });
+  const [activeSection, setActiveSection] = useState<SectionKey>("pplg");
   const [newText, setNewText] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -29,41 +43,34 @@ export default function PengaturanPage() {
     return <p className="text-sm text-danger">Halaman ini khusus admin.</p>;
   }
 
-  const total =
-    bobot.hardSkill + bobot.softSkill + bobot.sinkronisasi + bobot.kualitasPkl;
+  const totalBobot =
+    bobot.monitoringUmum + bobot.kompetensi + bobot.sikapKerja;
+  const activeList = sections[activeSection];
 
-  const getList = (sec: SectionKey): IndikatorItem[] => {
-    if (sec === "hardSkill") return indikatorHardSkill;
-    if (sec === "softSkill") return indikatorSoftSkill;
-    return indikatorKualitasPkl;
-  };
-
-  const setList = (sec: SectionKey, next: IndikatorItem[]) => {
-    const renumbered = next.map((item, idx) => ({ ...item, nomor: idx + 1 }));
-    if (sec === "hardSkill") setIndikatorHardSkill(renumbered);
-    else if (sec === "softSkill") setIndikatorSoftSkill(renumbered);
-    else setIndikatorKualitasPkl(renumbered);
+  const updateList = (sec: SectionKey, next: IndikatorItem[]) => {
+    setSections((prev) => ({
+      ...prev,
+      [sec]: next.map((item, idx) => ({ ...item, nomor: idx + 1 })),
+    }));
   };
 
   const handleAdd = () => {
     const teks = newText.trim();
     if (!teks) return;
-    const list = getList(activeSection);
-    const prefix =
-      activeSection === "hardSkill" ? "hs" : activeSection === "softSkill" ? "ss" : "kp";
-    setList(activeSection, [
-      ...list,
-      { id: `${prefix}-${Date.now()}`, nomor: list.length + 1, teks },
+    const prefix = SECTION_META.find((m) => m.key === activeSection)?.prefix ?? "ind";
+    updateList(activeSection, [
+      ...activeList,
+      { id: `${prefix}_${Date.now()}`, nomor: activeList.length + 1, teks },
     ]);
     setNewText("");
   };
 
   const handleMove = (idx: number, dir: -1 | 1) => {
-    const list = [...getList(activeSection)];
+    const copy = [...activeList];
     const target = idx + dir;
-    if (target < 0 || target >= list.length) return;
-    [list[idx], list[target]] = [list[target], list[idx]];
-    setList(activeSection, list);
+    if (target < 0 || target >= copy.length) return;
+    [copy[idx], copy[target]] = [copy[target], copy[idx]];
+    updateList(activeSection, copy);
   };
 
   const handleSave = () => {
@@ -71,26 +78,18 @@ export default function PengaturanPage() {
       setMsg("Total bobot harus tepat 100%.");
       return;
     }
-    if (
-      indikatorHardSkill.length === 0 ||
-      indikatorSoftSkill.length === 0 ||
-      indikatorKualitasPkl.length === 0
-    ) {
-      setMsg("Setiap bagian minimal harus memiliki 1 soal/indikator.");
-      return;
-    }
     updateConfig({
       bobot,
-      konversi: config.konversi,
       ambang,
-      indikatorHardSkill,
-      indikatorSoftSkill,
-      indikatorKualitasPkl,
+      indikatorMonitoringUmum: sections.monitoringUmum,
+      indikatorPplg: sections.pplg,
+      indikatorDkvDesain: sections.dkvDesain,
+      indikatorDkvFotografi: sections.dkvFotografi,
+      indikatorDkvVideografi: sections.dkvVideografi,
+      indikatorSikapKerja: sections.sikapKerja,
     });
     setMsg(`Tersimpan sebagai versi konfigurasi v${config.version + 1}.`);
   };
-
-  const activeList = getList(activeSection);
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -100,38 +99,29 @@ export default function PengaturanPage() {
         </h1>
         <p className="text-sm text-ink-muted mt-1">
           Versi aktif: <span className="font-mono font-semibold text-ink">v{config.version}</span>.
-          Admin dapat memodifikasi soal indikator, bobot, dan ambang kategori.
+          Kelola soal untuk Monitoring Umum, PPLG, DKV (Desain Grafis / Fotografi / Videografi), dan Sikap Kerja.
         </p>
       </header>
 
-      {/* Kelola Soal / Indikator */}
       <section className="rounded-lg border border-border p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold text-ink">
-            Modifikasi Soal / Indikator Monev
-          </h2>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ["hardSkill", `Hard Skill (${indikatorHardSkill.length})`],
-                ["softSkill", `Soft Skill (${indikatorSoftSkill.length})`],
-                ["kualitasPkl", `Kualitas PKL (${indikatorKualitasPkl.length})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveSection(key)}
-                className={`px-3 py-1.5 rounded text-xs font-medium border ${
-                  activeSection === key
-                    ? "bg-ink text-white border-ink"
-                    : "bg-surface text-ink-muted border-border hover:border-ink/40"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <h2 className="font-display text-lg font-semibold text-ink">
+          Modifikasi Soal / Indikator
+        </h2>
+        <div className="flex flex-wrap gap-1.5">
+          {SECTION_META.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => setActiveSection(m.key)}
+              className={`px-3 py-1.5 rounded text-xs font-medium border transition ${
+                activeSection === m.key
+                  ? "bg-ink text-white border-ink"
+                  : "bg-surface text-ink-muted border-border hover:border-ink/40"
+              }`}
+            >
+              {m.label} ({sections[m.key].length})
+            </button>
+          ))}
         </div>
 
         <ul className="space-y-2">
@@ -147,7 +137,7 @@ export default function PengaturanPage() {
                 type="text"
                 value={item.teks}
                 onChange={(e) =>
-                  setList(
+                  updateList(
                     activeSection,
                     activeList.map((x) =>
                       x.id === item.id ? { ...x, teks: e.target.value } : x
@@ -161,7 +151,6 @@ export default function PengaturanPage() {
                   type="button"
                   onClick={() => handleMove(idx, -1)}
                   disabled={idx === 0}
-                  title="Naikkan urutan"
                   className="p-1.5 rounded border border-border bg-surface text-ink-muted hover:text-ink disabled:opacity-30"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
@@ -170,7 +159,6 @@ export default function PengaturanPage() {
                   type="button"
                   onClick={() => handleMove(idx, 1)}
                   disabled={idx === activeList.length - 1}
-                  title="Turunkan urutan"
                   className="p-1.5 rounded border border-border bg-surface text-ink-muted hover:text-ink disabled:opacity-30"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />
@@ -178,13 +166,12 @@ export default function PengaturanPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    setList(
+                    updateList(
                       activeSection,
                       activeList.filter((x) => x.id !== item.id)
                     )
                   }
                   disabled={activeList.length <= 1}
-                  title="Hapus soal"
                   className="p-1.5 rounded border border-border bg-surface text-danger hover:bg-danger-soft disabled:opacity-30"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -206,7 +193,7 @@ export default function PengaturanPage() {
               }
             }}
             placeholder="Tulis redaksi soal/indikator baru..."
-            className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm"
+            className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink"
           />
           <button
             type="button"
@@ -219,30 +206,28 @@ export default function PengaturanPage() {
         </div>
       </section>
 
-      {/* Bobot & Ambang */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="rounded-lg border border-border p-6 space-y-4">
           <h2 className="font-display text-lg font-semibold text-ink">
-            Bobot Aspek (Total: {total}%)
+            Bobot Bagian (Total: {totalBobot}%)
           </h2>
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-3 gap-3 text-sm">
             {(
               [
-                ["hardSkill", "Hard Skill (%)"],
-                ["softSkill", "Soft Skill (%)"],
-                ["sinkronisasi", "Sinkronisasi (%)"],
-                ["kualitasPkl", "Kualitas PKL (%)"],
+                ["monitoringUmum", "Umum (%)"],
+                ["kompetensi", "Kompetensi (%)"],
+                ["sikapKerja", "Sikap Kerja (%)"],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="space-y-1">
-                <span className="text-ink-muted">{label}</span>
+                <span className="text-ink-muted text-xs">{label}</span>
                 <input
                   type="number"
                   value={bobot[key]}
                   onChange={(e) =>
                     setBobot((p) => ({ ...p, [key]: Number(e.target.value) || 0 }))
                   }
-                  className="w-full rounded border border-border px-3 py-2 font-mono"
+                  className="w-full rounded border border-border bg-surface text-ink px-3 py-2 font-mono"
                 />
               </label>
             ))}
@@ -262,7 +247,7 @@ export default function PengaturanPage() {
                 onChange={(e) =>
                   setAmbang((p) => ({ ...p, sangatEfektif: Number(e.target.value) || 0 }))
                 }
-                className="w-full rounded border border-border px-3 py-2 font-mono"
+                className="w-full rounded border border-border bg-surface text-ink px-3 py-2 font-mono"
               />
             </label>
             <label className="space-y-1">
@@ -273,7 +258,7 @@ export default function PengaturanPage() {
                 onChange={(e) =>
                   setAmbang((p) => ({ ...p, efektif: Number(e.target.value) || 0 }))
                 }
-                className="w-full rounded border border-border px-3 py-2 font-mono"
+                className="w-full rounded border border-border bg-surface text-ink px-3 py-2 font-mono"
               />
             </label>
             <label className="space-y-1">
@@ -284,7 +269,7 @@ export default function PengaturanPage() {
                 onChange={(e) =>
                   setAmbang((p) => ({ ...p, cukupEfektif: Number(e.target.value) || 0 }))
                 }
-                className="w-full rounded border border-border px-3 py-2 font-mono"
+                className="w-full rounded border border-border bg-surface text-ink px-3 py-2 font-mono"
               />
             </label>
           </div>

@@ -1,8 +1,8 @@
 import type {
-  DigunakanDiDudi,
+  BidangDkv,
   KategoriEfektivitas,
+  KompetensiKode,
   SkalaNilai,
-  StatusSinkronisasi,
 } from "./instrument";
 
 export type UserRole = "admin" | "evaluator";
@@ -24,7 +24,7 @@ export interface AppUser {
 
 export interface KompetensiItem {
   id: string;
-  kode: string;
+  kode: KompetensiKode | string;
   nama: string;
 }
 
@@ -43,6 +43,7 @@ export interface MuridItem {
   nama: string;
   nis: string;
   kelas: string;
+  kompetensiKode: KompetensiKode;
   kompetensiKeahlian: string;
   dudiId: string;
   periodePkl: string;
@@ -52,15 +53,6 @@ export interface MuridItem {
 export interface IndikatorSkor {
   skor: SkalaNilai | null;
   catatan: string;
-}
-
-export interface SinkronisasiRow {
-  id: string;
-  materiMadrasah: string;
-  digunakanDiDudi: DigunakanDiDudi;
-  contohTugas: string;
-  status: StatusSinkronisasi;
-  rekomendasi: string;
 }
 
 export interface RekomendasiRow {
@@ -78,7 +70,7 @@ export interface MonevRecord {
   ownerNama: string;
   status: MonevStatus;
   configVersion: number;
-  // Identitas
+  // A. Identitas Siswa & DU/DI
   dudiId: string;
   dudiNama: string;
   dudiAlamat: string;
@@ -88,39 +80,32 @@ export interface MonevRecord {
   muridNama: string;
   muridNis: string;
   muridKelas: string;
+  kompetensiKode: KompetensiKode;
   kompetensiKeahlian: string;
+  bidangDkv: BidangDkv | "";
   tanggal: string;
   periodePkl: string;
-  mingguKe: string;
-  evaluatorNama: string;
-  evaluatorNip: string;
   guruPendamping: string;
-  // Skor & Catatan
-  hardSkill: Record<string, IndikatorSkor>;
-  hardSkillCatatan: Record<string, string>;
-  softSkill: Record<string, IndikatorSkor>;
-  softSkillCatatan: Record<string, string>;
-  sinkronisasi: SinkronisasiRow[];
-  teknologiBelumAda: string;
-  kualitasPkl: Record<string, IndikatorSkor>;
-  kualitasCatatan: string;
-  catatanTambahan: {
-    kekuatan: string;
-    kelemahan: string;
-    buktiPeningkatan: string;
-    kesenjangan: string;
-    masukanDudi: string;
+  // C. Bagian I – Monitoring Umum & Progres PKL (20%)
+  monitoringUmum: Record<string, IndikatorSkor>;
+  catatanUmum: string;
+  // D. Bagian II – Kompetensi Keahlian (60%): PPLG atau DKV (Desain/Foto/Video)
+  kompetensiSkor: Record<string, IndikatorSkor>;
+  catatanKompetensi: string;
+  // E. Bagian III – Sikap Kerja & Profesionalisme (20%)
+  sikapKerja: Record<string, IndikatorSkor>;
+  catatanSikap: {
+    kelebihan: string;
+    kekurangan: string;
+    rekomendasi: string;
   };
   rekomendasi: RekomendasiRow[];
-  kesimpulanKoreksi: string;
-  kesimpulanAlasan: string;
   tempatTanggal: string;
   // Hasil hitung
   hasil: {
-    hardSkill: number | null;
-    softSkill: number | null;
-    sinkronisasi: number | null;
-    kualitasPkl: number | null;
+    monitoringUmum: number | null;
+    kompetensi: number | null;
+    sikapKerja: number | null;
     nilaiAkhir: number | null;
     kategori: KategoriEfektivitas | null;
   };

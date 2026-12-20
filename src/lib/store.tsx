@@ -3,15 +3,16 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import {
   DEFAULT_AMBANG_KATEGORI,
-  DEFAULT_BOBOT,
-  DEFAULT_KONVERSI_SINKRONISASI,
-  INDIKATOR_HARD_SKILL,
-  INDIKATOR_KUALITAS_PKL,
-  INDIKATOR_SOFT_SKILL,
+  DEFAULT_BOBOT_MONEV,
+  INDIKATOR_DKV_DESAIN,
+  INDIKATOR_DKV_FOTOGRAFI,
+  INDIKATOR_DKV_VIDEOGRAFI,
+  INDIKATOR_MONITORING_UMUM,
+  INDIKATOR_PPLG,
+  INDIKATOR_SIKAP_KERJA,
   type IndikatorItem,
-  type StatusSinkronisasi,
 } from "./instrument";
-import type { AmbangKategoriConfig, BobotConfig } from "./scoring";
+import type { AmbangKategoriConfig, BobotMonevConfig } from "./scoring";
 import {
   SEED_AUDIT_LOGS,
   SEED_DUDI,
@@ -31,14 +32,16 @@ import type {
   UserStatus,
 } from "./types";
 
-interface InstrumenConfig {
+export interface InstrumenConfig {
   version: number;
-  bobot: BobotConfig;
-  konversi: Record<StatusSinkronisasi, number>;
+  bobot: BobotMonevConfig;
   ambang: AmbangKategoriConfig;
-  indikatorHardSkill: IndikatorItem[];
-  indikatorSoftSkill: IndikatorItem[];
-  indikatorKualitasPkl: IndikatorItem[];
+  indikatorMonitoringUmum: IndikatorItem[];
+  indikatorPplg: IndikatorItem[];
+  indikatorDkvDesain: IndikatorItem[];
+  indikatorDkvFotografi: IndikatorItem[];
+  indikatorDkvVideografi: IndikatorItem[];
+  indikatorSikapKerja: IndikatorItem[];
 }
 
 interface MonevStoreValue {
@@ -64,7 +67,19 @@ interface MonevStoreValue {
   addAudit: (aksi: string, target: string, ringkasan: string) => void;
 }
 
-const STORAGE_KEY = "monev-pkl-makn-ende-v1";
+const DEFAULT_CONFIG: InstrumenConfig = {
+  version: 2,
+  bobot: DEFAULT_BOBOT_MONEV,
+  ambang: DEFAULT_AMBANG_KATEGORI,
+  indikatorMonitoringUmum: INDIKATOR_MONITORING_UMUM,
+  indikatorPplg: INDIKATOR_PPLG,
+  indikatorDkvDesain: INDIKATOR_DKV_DESAIN,
+  indikatorDkvFotografi: INDIKATOR_DKV_FOTOGRAFI,
+  indikatorDkvVideografi: INDIKATOR_DKV_VIDEOGRAFI,
+  indikatorSikapKerja: INDIKATOR_SIKAP_KERJA,
+};
+
+const STORAGE_KEY = "monev-pkl-makn-ende-v2";
 const MonevContext = createContext<MonevStoreValue | null>(null);
 
 export function MonevProvider({ children }: { children: React.ReactNode }) {
@@ -76,15 +91,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
   const [kompetensi, setKompetensi] = useState<KompetensiItem[]>(SEED_KOMPETENSI);
   const [monev, setMonev] = useState<MonevRecord[]>(SEED_MONEV);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(SEED_AUDIT_LOGS);
-  const [config, setConfig] = useState<InstrumenConfig>({
-    version: 1,
-    bobot: DEFAULT_BOBOT,
-    konversi: DEFAULT_KONVERSI_SINKRONISASI,
-    ambang: DEFAULT_AMBANG_KATEGORI,
-    indikatorHardSkill: INDIKATOR_HARD_SKILL,
-    indikatorSoftSkill: INDIKATOR_SOFT_SKILL,
-    indikatorKualitasPkl: INDIKATOR_KUALITAS_PKL,
-  });
+  const [config, setConfig] = useState<InstrumenConfig>(DEFAULT_CONFIG);
 
   useEffect(() => {
     try {
@@ -99,18 +106,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.monev)) setMonev(parsed.monev);
         if (Array.isArray(parsed.auditLogs)) setAuditLogs(parsed.auditLogs);
         if (parsed.config) {
-          setConfig({
-            version: parsed.config.version ?? 1,
-            bobot: parsed.config.bobot ?? DEFAULT_BOBOT,
-            konversi: parsed.config.konversi ?? DEFAULT_KONVERSI_SINKRONISASI,
-            ambang: parsed.config.ambang ?? DEFAULT_AMBANG_KATEGORI,
-            indikatorHardSkill:
-              parsed.config.indikatorHardSkill ?? INDIKATOR_HARD_SKILL,
-            indikatorSoftSkill:
-              parsed.config.indikatorSoftSkill ?? INDIKATOR_SOFT_SKILL,
-            indikatorKualitasPkl:
-              parsed.config.indikatorKualitasPkl ?? INDIKATOR_KUALITAS_PKL,
-          });
+          setConfig({ ...DEFAULT_CONFIG, ...parsed.config });
         }
       }
     } catch {
@@ -186,7 +182,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         addAudit(
           actionLabel,
           `monev/${record.id}`,
-          `${record.muridNama} di ${record.dudiNama} (${record.status})`
+          `${record.muridNama} (${record.kompetensiKode}${record.bidangDkv ? ` - ${record.bidangDkv}` : ""})`
         );
       }
     },
@@ -206,12 +202,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
       setMonev((prev) =>
         prev.map((m) =>
           m.id === id
-            ? {
-                ...m,
-                status: "reopened",
-                kesimpulanAlasan: alasan ? `[Reopen] ${alasan}` : m.kesimpulanAlasan,
-                updatedAt: new Date().toISOString(),
-              }
+            ? { ...m, status: "reopened", updatedAt: new Date().toISOString() }
             : m
         )
       );
@@ -268,11 +259,8 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
 
   const updateConfig = useCallback(
     (next: Omit<InstrumenConfig, "version">) => {
-      setConfig((prev) => {
-        const updated = { ...next, version: prev.version + 1 };
-        return updated;
-      });
-      addAudit("UPDATE_CONFIG", "config/instrumen", "Memperbarui bobot/konversi/ambang kategori.");
+      setConfig((prev) => ({ ...next, version: prev.version + 1 }));
+      addAudit("UPDATE_CONFIG", "config/instrumen", "Memperbarui soal/bobot/ambang kategori.");
     },
     [addAudit]
   );
