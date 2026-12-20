@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* 60% Putih */
+  --surface: #ffffff;
+  --surface-soft: #f7f8f7;
+  --border: #e2e6e3;
+
+  /* 30% Gelap (hitam kehijauan) */
+  --ink: #111715;
+  --ink-soft: #1b2420;
+  --ink-muted: #4a5550;
+
+  /* 10% Hijau Aksen */
+  --accent: #16a34a;
+  --accent-text: #15803d;
+  --accent-soft: #dcfce7;
+
+  /* Semantik hemat */
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --warning: #a16207;
+  --warning-soft: #fef9c3;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans), sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111715 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}
