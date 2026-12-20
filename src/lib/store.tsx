@@ -5,6 +5,10 @@ import {
   DEFAULT_AMBANG_KATEGORI,
   DEFAULT_BOBOT,
   DEFAULT_KONVERSI_SINKRONISASI,
+  INDIKATOR_HARD_SKILL,
+  INDIKATOR_KUALITAS_PKL,
+  INDIKATOR_SOFT_SKILL,
+  type IndikatorItem,
   type StatusSinkronisasi,
 } from "./instrument";
 import type { AmbangKategoriConfig, BobotConfig } from "./scoring";
@@ -32,6 +36,9 @@ interface InstrumenConfig {
   bobot: BobotConfig;
   konversi: Record<StatusSinkronisasi, number>;
   ambang: AmbangKategoriConfig;
+  indikatorHardSkill: IndikatorItem[];
+  indikatorSoftSkill: IndikatorItem[];
+  indikatorKualitasPkl: IndikatorItem[];
 }
 
 interface MonevStoreValue {
@@ -74,6 +81,9 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
     bobot: DEFAULT_BOBOT,
     konversi: DEFAULT_KONVERSI_SINKRONISASI,
     ambang: DEFAULT_AMBANG_KATEGORI,
+    indikatorHardSkill: INDIKATOR_HARD_SKILL,
+    indikatorSoftSkill: INDIKATOR_SOFT_SKILL,
+    indikatorKualitasPkl: INDIKATOR_KUALITAS_PKL,
   });
 
   useEffect(() => {
@@ -88,7 +98,20 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.kompetensi)) setKompetensi(parsed.kompetensi);
         if (Array.isArray(parsed.monev)) setMonev(parsed.monev);
         if (Array.isArray(parsed.auditLogs)) setAuditLogs(parsed.auditLogs);
-        if (parsed.config) setConfig(parsed.config);
+        if (parsed.config) {
+          setConfig({
+            version: parsed.config.version ?? 1,
+            bobot: parsed.config.bobot ?? DEFAULT_BOBOT,
+            konversi: parsed.config.konversi ?? DEFAULT_KONVERSI_SINKRONISASI,
+            ambang: parsed.config.ambang ?? DEFAULT_AMBANG_KATEGORI,
+            indikatorHardSkill:
+              parsed.config.indikatorHardSkill ?? INDIKATOR_HARD_SKILL,
+            indikatorSoftSkill:
+              parsed.config.indikatorSoftSkill ?? INDIKATOR_SOFT_SKILL,
+            indikatorKualitasPkl:
+              parsed.config.indikatorKualitasPkl ?? INDIKATOR_KUALITAS_PKL,
+          });
+        }
       }
     } catch {
       // ignore invalid localStorage

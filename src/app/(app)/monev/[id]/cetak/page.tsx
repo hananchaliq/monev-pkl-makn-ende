@@ -3,18 +3,13 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Printer, ArrowLeft } from "lucide-react";
-import {
-  INDIKATOR_HARD_SKILL,
-  INDIKATOR_KUALITAS_PKL,
-  INDIKATOR_SOFT_SKILL,
-  KOP_RESMI,
-} from "@/lib/instrument";
+import { KOP_RESMI } from "@/lib/instrument";
 import { useMonevStore } from "@/lib/store";
 import { formatScore, formatTanggalID } from "@/lib/utils";
 
 export default function MonevCetakPage() {
   const params = useParams<{ id: string }>();
-  const { monev } = useMonevStore();
+  const { monev, config } = useMonevStore();
   const data = monev.find((m) => m.id === params.id);
 
   if (!data) {
@@ -116,7 +111,7 @@ export default function MonevCetakPage() {
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px]">
         <div>
           <h3 className="font-bold border-b border-ink pb-0.5 mb-1">Hard Skill</h3>
-          {INDIKATOR_HARD_SKILL.map((i) => (
+          {config.indikatorHardSkill.map((i) => (
             <div key={i.id} className="flex justify-between gap-2 py-0.5 border-b border-border">
               <span>{i.nomor}. {i.teks}</span>
               <span className="font-mono font-bold">{data.hardSkill[i.id]?.skor ?? "-"}</span>
@@ -125,7 +120,7 @@ export default function MonevCetakPage() {
         </div>
         <div>
           <h3 className="font-bold border-b border-ink pb-0.5 mb-1">Soft Skill</h3>
-          {INDIKATOR_SOFT_SKILL.map((i) => (
+          {config.indikatorSoftSkill.map((i) => (
             <div key={i.id} className="flex justify-between gap-2 py-0.5 border-b border-border">
               <span>{i.nomor}. {i.teks}</span>
               <span className="font-mono font-bold">{data.softSkill[i.id]?.skor ?? "-"}</span>
@@ -134,7 +129,7 @@ export default function MonevCetakPage() {
         </div>
         <div>
           <h3 className="font-bold border-b border-ink pb-0.5 mb-1">Kualitas PKL</h3>
-          {INDIKATOR_KUALITAS_PKL.map((i) => (
+          {config.indikatorKualitasPkl.map((i) => (
             <div key={i.id} className="flex justify-between gap-2 py-0.5 border-b border-border">
               <span>{i.nomor}. {i.teks}</span>
               <span className="font-mono font-bold">{data.kualitasPkl[i.id]?.skor ?? "-"}</span>

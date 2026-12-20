@@ -127,10 +127,10 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
 
   const rekap = useMemo(() => {
     return hitungRekap({
-      hardSkill: INDIKATOR_HARD_SKILL.map((i) => form.hardSkill[i.id]?.skor ?? null),
-      softSkill: INDIKATOR_SOFT_SKILL.map((i) => form.softSkill[i.id]?.skor ?? null),
+      hardSkill: config.indikatorHardSkill.map((i) => form.hardSkill[i.id]?.skor ?? null),
+      softSkill: config.indikatorSoftSkill.map((i) => form.softSkill[i.id]?.skor ?? null),
       sinkronisasiStatuses: form.sinkronisasi.map((r) => r.status),
-      kualitasPkl: INDIKATOR_KUALITAS_PKL.map((i) => form.kualitasPkl[i.id]?.skor ?? null),
+      kualitasPkl: config.indikatorKualitasPkl.map((i) => form.kualitasPkl[i.id]?.skor ?? null),
       bobot: config.bobot,
       konversi: config.konversi,
       ambang: config.ambang,
@@ -479,7 +479,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
               <h2 className="font-display text-xl font-semibold text-ink">
                 Bagian 1 — Hard Skill Murid
               </h2>
-              {renderIndikatorList("hardSkill", INDIKATOR_HARD_SKILL)}
+              {renderIndikatorList("hardSkill", config.indikatorHardSkill)}
               <div className="pt-4 border-t border-border space-y-3">
                 <h3 className="text-sm font-semibold text-ink">Catatan khusus evaluator</h3>
                 {CATATAN_KHUSUS_HARD_SKILL.map((c) => (
@@ -508,7 +508,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
               <h2 className="font-display text-xl font-semibold text-ink">
                 Bagian 2 — Soft Skill Murid
               </h2>
-              {renderIndikatorList("softSkill", INDIKATOR_SOFT_SKILL)}
+              {renderIndikatorList("softSkill", config.indikatorSoftSkill)}
               <div className="pt-4 border-t border-border space-y-3">
                 <h3 className="text-sm font-semibold text-ink">Catatan khusus evaluator</h3>
                 {CATATAN_KHUSUS_SOFT_SKILL.map((c) => (
@@ -689,7 +689,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
               <h2 className="font-display text-xl font-semibold text-ink">
                 Bagian 4 — Kualitas Pelaksanaan PKL di DUDI
               </h2>
-              {renderIndikatorList("kualitasPkl", INDIKATOR_KUALITAS_PKL)}
+              {renderIndikatorList("kualitasPkl", config.indikatorKualitasPkl)}
               <label className="block space-y-1 text-sm pt-2">
                 <span className="font-medium text-ink">
                   Catatan pelaksanaan (kendala, keselamatan, sarana, jadwal, pola online/offline)
