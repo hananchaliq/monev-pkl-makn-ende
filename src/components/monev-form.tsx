@@ -339,23 +339,25 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
         </div>
       )}
 
-      {/* Stepper */}
-      <nav className="flex overflow-x-auto gap-1.5 pb-1">
+      {/* Stepper (visualisasi saja, tidak bisa diklik) */}
+      <nav
+        aria-label="Tahapan pengisian"
+        className="flex overflow-x-auto gap-1.5 pb-1 select-none"
+      >
         {STEPS.map((label, idx) => (
-          <button
+          <div
             key={label}
-            type="button"
-            onClick={() => setStep(idx)}
+            aria-current={step === idx ? "step" : undefined}
             className={cn(
               "px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap border transition",
               step === idx
                 ? "bg-ink text-white border-ink"
-                : "bg-surface text-ink-muted border-border hover:border-ink/40"
+                : "bg-surface text-ink-muted border-border"
             )}
           >
             <span className="font-mono mr-1.5">{idx + 1}.</span>
             {label}
-          </button>
+          </div>
         ))}
       </nav>
 
@@ -400,24 +402,14 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     ))}
                   </select>
                 </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">Tanggal kunjungan</span>
+                <label className="space-y-1 text-sm sm:col-span-2">
+                  <span className="font-medium text-ink">Tanggal monitoring</span>
                   <input
                     type="date"
                     disabled={isReadOnly}
                     value={form.tanggal}
                     onChange={(e) => setForm((p) => ({ ...p, tanggal: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2"
-                  />
-                </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">Minggu ke-</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.mingguKe}
-                    onChange={(e) => setForm((p) => ({ ...p, mingguKe: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
                   />
                 </label>
                 <label className="space-y-1 text-sm">
@@ -427,7 +419,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     disabled={isReadOnly}
                     value={form.dudiPimpinan}
                     onChange={(e) => setForm((p) => ({ ...p, dudiPimpinan: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
                   />
                 </label>
                 <label className="space-y-1 text-sm">
@@ -437,27 +429,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     disabled={isReadOnly}
                     value={form.dudiPembimbing}
                     onChange={(e) => setForm((p) => ({ ...p, dudiPembimbing: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2"
-                  />
-                </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">Nama evaluator</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.evaluatorNama}
-                    onChange={(e) => setForm((p) => ({ ...p, evaluatorNama: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2"
-                  />
-                </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium text-ink">NIP evaluator</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.evaluatorNip}
-                    onChange={(e) => setForm((p) => ({ ...p, evaluatorNip: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2 font-mono"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
                   />
                 </label>
                 <label className="space-y-1 text-sm sm:col-span-2">
@@ -467,7 +439,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     disabled={isReadOnly}
                     value={form.guruPendamping}
                     onChange={(e) => setForm((p) => ({ ...p, guruPendamping: e.target.value }))}
-                    className="w-full rounded-md border border-border px-3 py-2"
+                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
                   />
                 </label>
               </div>
