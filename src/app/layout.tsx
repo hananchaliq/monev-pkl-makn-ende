@@ -1,24 +1,28 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Onest, Schibsted_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { MonevProvider } from "@/lib/store";
 import "./globals.css";
 
-const schibsted = Schibsted_Grotesk({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+const schibsted = localFont({
+  src: "./fonts/schibsted-grotesk-latin.woff2",
+  weight: "400 900",
+  style: "normal",
   variable: "--font-display",
   display: "swap",
 });
 
-const onest = Onest({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const onest = localFont({
+  src: "./fonts/onest-latin.woff2",
+  weight: "100 900",
+  style: "normal",
   variable: "--font-sans",
   display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
+const jetbrains = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "100 800",
+  style: "normal",
   variable: "--font-mono",
   display: "swap",
 });
