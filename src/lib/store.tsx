@@ -8,6 +8,7 @@ import {
   onSnapshot,
   setDoc,
 } from "firebase/firestore";
+import { REAL_DUDI, REAL_DUDI_USERS } from "./dudi-real";
 import { getFirebaseClient, isFirebaseConfigured } from "./firebase/client";
 import {
   DEFAULT_AMBANG_KATEGORI,
@@ -90,8 +91,8 @@ const MonevContext = createContext<MonevStoreValue | null>(null);
 export function MonevProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
-  const [users, setUsers] = useState<AppUser[]>([]);
-  const [dudi, setDudi] = useState<DudiItem[]>([]);
+  const [users, setUsers] = useState<AppUser[]>(REAL_DUDI_USERS);
+  const [dudi, setDudi] = useState<DudiItem[]>(REAL_DUDI);
   const [murid, setMurid] = useState<MuridItem[]>([]);
   const [kompetensi, setKompetensi] = useState<KompetensiItem[]>(DEFAULT_KOMPETENSI);
   const [monev, setMonev] = useState<MonevRecord[]>([]);
@@ -129,7 +130,11 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
     unsubs.push(
       onSnapshot(
         collection(db, "dudi"),
-        (snap) => setDudi(snap.docs.map((d) => d.data() as DudiItem)),
+        (snap) => {
+          if (!snap.empty) {
+            setDudi(snap.docs.map((d) => d.data() as DudiItem));
+          }
+        },
         () => {}
       )
     );
@@ -161,7 +166,11 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
     unsubs.push(
       onSnapshot(
         collection(db, "users"),
-        (snap) => setUsers(snap.docs.map((d) => d.data() as AppUser)),
+        (snap) => {
+          if (!snap.empty) {
+            setUsers(snap.docs.map((d) => d.data() as AppUser));
+          }
+        },
         () => {}
       )
     );
