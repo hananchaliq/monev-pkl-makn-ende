@@ -146,18 +146,33 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
 
   const loginAsDemo = useCallback(
     (email: string): AppUser | null => {
-      const found = users.find((u) => u.email === email);
-      if (!found) return null;
-      const updated = { ...found, lastLoginAt: new Date().toISOString() };
+      const normalized = email.trim().toLowerCase();
+      const found = users.find((u) => u.email.toLowerCase() === normalized);
+      const now = new Date().toISOString();
+      const updated: AppUser = found
+        ? { ...found, lastLoginAt: now }
+        : {
+            uid: `uid-${normalized.replace(/[^a-z0-9]/g, "-")}`,
+            email: normalized,
+            displayName: normalized.startsWith("admin") ? "Admin MAKN Ende" : normalized.split("@")[0],
+            role: normalized.startsWith("admin") ? "admin" : "evaluator",
+            status: "active",
+            createdAt: now,
+            lastLoginAt: now,
+          };
       setCurrentUser(updated);
-      setUsers((prev) => prev.map((u) => (u.uid === updated.uid ? updated : u)));
+      setUsers((prev) =>
+        found
+          ? prev.map((u) => (u.uid === updated.uid ? updated : u))
+          : [updated, ...prev]
+      );
       const entry: AuditLogItem = {
         id: `log-${Date.now()}`,
         actorUid: updated.uid,
         actorNama: updated.displayName,
         aksi: "LOGIN",
         target: "session",
-        waktu: new Date().toISOString(),
+        waktu: now,
         ringkasan: `Login berhasil (${updated.role}, status: ${updated.status}).`,
       };
       setAuditLogs((prev) => [entry, ...prev].slice(0, 200));
