@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
+import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { useMonevStore } from "@/lib/store";
 import type { UserRole, UserStatus } from "@/lib/types";
 
@@ -160,20 +161,12 @@ export default function PenggunaPage() {
                     </select>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm(`Hapus profil pengguna "${u.displayName}"?`)) {
-                          deleteUser(u.uid);
-                        }
-                      }}
-                      disabled={u.uid === currentUser?.uid}
+                    <ConfirmDeleteButton
+                      itemLabel={`pengguna "${u.displayName}"`}
                       title="Hapus profil pengguna"
-                      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft disabled:opacity-30"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Hapus
-                    </button>
+                      disabled={u.uid === currentUser?.uid}
+                      onConfirm={() => deleteUser(u.uid)}
+                    />
                   </td>
                 </tr>
               ))

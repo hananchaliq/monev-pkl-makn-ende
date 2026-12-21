@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
+import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import type { KompetensiKode } from "@/lib/instrument";
 import { useMonevStore } from "@/lib/store";
 
@@ -161,19 +162,11 @@ export default function MasterPage() {
                       <td className="px-4 py-2.5 text-ink">{d.pimpinan}</td>
                       <td className="px-4 py-2.5 text-ink">{d.pembimbingDefault}</td>
                       <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(`Hapus DU/DI "${d.nama}"?`)) {
-                              deleteDudi(d.id);
-                            }
-                          }}
+                        <ConfirmDeleteButton
+                          itemLabel={`DU/DI "${d.nama}"`}
                           title="Hapus DU/DI"
-                          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Hapus
-                        </button>
+                          onConfirm={() => deleteDudi(d.id)}
+                        />
                       </td>
                     </tr>
                   ))
@@ -293,19 +286,11 @@ export default function MasterPage() {
                       <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{m.kompetensiKode}</td>
                       <td className="px-4 py-2.5 text-ink">{getDudiName(m.dudiId)}</td>
                       <td className="px-4 py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(`Hapus data murid "${m.nama}"?`)) {
-                              deleteMurid(m.id);
-                            }
-                          }}
+                        <ConfirmDeleteButton
+                          itemLabel={`murid "${m.nama}"`}
                           title="Hapus murid"
-                          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Hapus
-                        </button>
+                          onConfirm={() => deleteMurid(m.id)}
+                        />
                       </td>
                     </tr>
                   ))
@@ -366,19 +351,11 @@ export default function MasterPage() {
                     <td className="px-4 py-2.5 font-mono font-semibold text-ink">{k.kode}</td>
                     <td className="px-4 py-2.5 text-ink">{k.nama}</td>
                     <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`Hapus kompetensi "${k.kode}"?`)) {
-                            deleteKompetensi(k.id);
-                          }
-                        }}
+                      <ConfirmDeleteButton
+                        itemLabel={`kompetensi "${k.kode}"`}
                         title="Hapus kompetensi"
-                        className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Hapus
-                      </button>
+                        onConfirm={() => deleteKompetensi(k.id)}
+                      />
                     </td>
                   </tr>
                 ))}
