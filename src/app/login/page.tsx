@@ -2,25 +2,37 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signInWithPopup, signInWithRedirect } from "firebase/auth";
-import { AlertCircle, Lock, ShieldCheck } from "lucide-react";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { AlertCircle, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import { getFirebaseClient } from "@/lib/firebase/client";
 import { KOP_RESMI } from "@/lib/instrument";
+import { useMonevStore } from "@/lib/store";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { loginAsDemo } = useMonevStore();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleGoogleLogin = async () => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError(null);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      setError("Masukkan email/username dan kata sandi.");
+      return;
+    }
+
     setLoading(true);
     try {
-      const { auth, googleProvider } = getFirebaseClient();
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (!cred.user.emailVerified) {
-        setError("Akun Google harus memiliki alamat email yang terverifikasi.");
-        setLoading(false);
+      const { auth } = getFirebaseClient();
+      await signInWithEmailAndPassword(auth, cleanEmail, password);
+      const matched = loginAsDemo(cleanEmail);
+      if (matched && matched.status !== "active") {
+        router.push("/menunggu");
         return;
       }
       router.push("/dashboard");
@@ -29,14 +41,21 @@ export default function LoginPage() {
         typeof err === "object" && err !== null && "code" in err
           ? String((err as { code?: string }).code)
           : "";
-      if (code === "auth/popup-blocked") {
-        const { auth, googleProvider } = getFirebaseClient();
-        await signInWithRedirect(auth, googleProvider);
-        return;
+      if (
+        code === "auth/invalid-credential" ||
+        code === "auth/user-not-found" ||
+        code === "auth/wrong-password"
+      ) {
+        setError("Email atau kata sandi tidak sesuai.");
+      } else if (code === "auth/too-many-requests") {
+        setError("Terlalu banyak percobaan gagal. Coba beberapa menit lagi.");
+      } else if (code === "auth/operation-not-allowed") {
+        setError(
+          "Login Email/Password belum diaktifkan di Firebase Authentication. Hubungi admin."
+        );
+      } else {
+        setError("Gagal masuk. Periksa koneksi internet dan coba kembali.");
       }
-      setError(
-        "Tidak dapat masuk menggunakan Google. Periksa koneksi internet atau hubungi admin MAKN Ende."
-      );
     } finally {
       setLoading(false);
     }
@@ -66,9 +85,9 @@ export default function LoginPage() {
             <div className="flex items-start gap-3">
               <Lock className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <div>
-                <dt className="font-semibold text-white">Akses Terkelola</dt>
+                <dt className="font-semibold text-white">Akun Dikelola Admin</dt>
                 <dd className="text-white/65 mt-0.5">
-                  Pendaftaran DU/DI dan evaluator hanya diaktifkan melalui akun yang dibuat atau disetujui admin.
+                  Seluruh akun DU/DI dan evaluator dibuat langsung oleh admin MAKN Ende. Tidak ada pendaftaran mandiri.
                 </dd>
               </div>
             </div>
@@ -82,15 +101,15 @@ export default function LoginPage() {
         </footer>
       </aside>
 
-      {/* Panel Masuk (Putih 60%) */}
+      {/* Panel Masuk Email & Password (Putih 60%) */}
       <main className="lg:col-span-7 flex items-center justify-center p-8 lg:p-14 bg-surface">
-        <div className="w-full max-w-sm space-y-7">
-          <div className="space-y-2">
+        <form onSubmit={handleLogin} className="w-full max-w-sm space-y-6">
+          <div className="space-y-1.5">
             <h2 className="font-display text-2xl font-semibold text-ink tracking-tight">
               Masuk ke Portal
             </h2>
-            <p className="text-sm text-ink-muted leading-relaxed">
-              Gunakan akun Google yang telah terdaftar oleh admin MAKN Ende untuk melanjutkan.
+            <p className="text-sm text-ink-muted">
+              Gunakan email dan kata sandi yang diberikan oleh admin MAKN Ende.
             </p>
           </div>
 
@@ -104,26 +123,56 @@ export default function LoginPage() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={loading}
-            className="w-full flex items-center justify-center gap-3 rounded-md bg-ink px-4 py-3 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
-          >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+          <div className="space-y-4">
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium text-ink">Email</span>
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@maknende.sch.id"
+                className="w-full rounded-md border border-border bg-surface text-ink px-3.5 py-2.5"
               />
-            </svg>
-            <span>{loading ? "Memverifikasi akun..." : "Masuk dengan Google"}</span>
+            </label>
+
+            <label className="block space-y-1.5 text-sm">
+              <span className="font-medium text-ink">Kata Sandi</span>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi"
+                  className="w-full rounded-md border border-border bg-surface text-ink pl-3.5 pr-10 py-2.5"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-1"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-md bg-ink px-4 py-3 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
+          >
+            {loading ? "Memverifikasi akun..." : "Masuk"}
           </button>
 
           <p className="text-[11px] text-ink-muted leading-relaxed border-t border-border pt-5">
-            Dengan masuk, Anda menyetujui pencatatan aktivitas login dan pengelolaan
-            data evaluasi sesuai kebijakan {KOP_RESMI.baris3}.
+            Belum memiliki akun atau lupa kata sandi? Hubungi tim admin PKL {KOP_RESMI.baris3}.
           </p>
-        </div>
+        </form>
       </main>
     </div>
   );
