@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { KompetensiKode } from "@/lib/instrument";
 import { useMonevStore } from "@/lib/store";
 
@@ -12,8 +12,11 @@ export default function MasterPage() {
     murid,
     kompetensi,
     upsertDudi,
+    deleteDudi,
     upsertMurid,
+    deleteMurid,
     upsertKompetensi,
+    deleteKompetensi,
   } = useMonevStore();
   const [tab, setTab] = useState<"dudi" | "murid" | "kompetensi">("dudi");
 
@@ -140,12 +143,13 @@ export default function MasterPage() {
                   <th className="px-4 py-2.5">Alamat</th>
                   <th className="px-4 py-2.5">Pimpinan</th>
                   <th className="px-4 py-2.5">Mentor / Pembimbing</th>
+                  <th className="px-4 py-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {dudi.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-ink-muted text-sm">
+                    <td colSpan={5} className="px-4 py-8 text-center text-ink-muted text-sm">
                       Belum ada data DU/DI. Tambahkan di atas.
                     </td>
                   </tr>
@@ -156,6 +160,17 @@ export default function MasterPage() {
                       <td className="px-4 py-2.5 text-ink-muted">{d.alamat}</td>
                       <td className="px-4 py-2.5 text-ink">{d.pimpinan}</td>
                       <td className="px-4 py-2.5 text-ink">{d.pembimbingDefault}</td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteDudi(d.id)}
+                          title="Hapus DU/DI"
+                          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -255,12 +270,13 @@ export default function MasterPage() {
                   <th className="px-4 py-2.5">Kelas</th>
                   <th className="px-4 py-2.5">Kompetensi</th>
                   <th className="px-4 py-2.5">DU/DI Penempatan</th>
+                  <th className="px-4 py-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {murid.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-ink-muted text-sm">
+                    <td colSpan={6} className="px-4 py-8 text-center text-ink-muted text-sm">
                       Belum ada data murid. Tambahkan DU/DI terlebih dahulu, lalu input murid di atas.
                     </td>
                   </tr>
@@ -272,6 +288,17 @@ export default function MasterPage() {
                       <td className="px-4 py-2.5 text-ink">{m.kelas}</td>
                       <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{m.kompetensiKode}</td>
                       <td className="px-4 py-2.5 text-ink">{getDudiName(m.dudiId)}</td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteMurid(m.id)}
+                          title="Hapus murid"
+                          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -322,6 +349,7 @@ export default function MasterPage() {
                 <tr className="border-b border-border bg-surface-soft text-xs text-ink-muted">
                   <th className="px-4 py-2.5">Kode</th>
                   <th className="px-4 py-2.5">Nama Kompetensi Keahlian</th>
+                  <th className="px-4 py-2.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -329,6 +357,17 @@ export default function MasterPage() {
                   <tr key={k.id}>
                     <td className="px-4 py-2.5 font-mono font-semibold text-ink">{k.kode}</td>
                     <td className="px-4 py-2.5 text-ink">{k.nama}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => deleteKompetensi(k.id)}
+                        title="Hapus kompetensi"
+                        className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Hapus
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

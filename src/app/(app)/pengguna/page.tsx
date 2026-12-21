@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useMonevStore } from "@/lib/store";
 import type { UserRole, UserStatus } from "@/lib/types";
 
 export default function PenggunaPage() {
-  const { currentUser, users, dudi, updateUserStatusRole, loginAsDemo } = useMonevStore();
+  const { currentUser, users, dudi, updateUserStatusRole, deleteUser, loginAsDemo } = useMonevStore();
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<UserRole>("evaluator");
@@ -114,12 +114,13 @@ export default function PenggunaPage() {
               <th className="px-4 py-3">DU/DI Terhubung</th>
               <th className="px-4 py-3">Peran</th>
               <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {users.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-ink-muted text-sm">
+                <td colSpan={5} className="px-4 py-8 text-center text-ink-muted text-sm">
                   Belum ada data pengguna.
                 </td>
               </tr>
@@ -157,6 +158,18 @@ export default function PenggunaPage() {
                       <option value="active">Aktif</option>
                       <option value="disabled">Nonaktif</option>
                     </select>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => deleteUser(u.uid)}
+                      disabled={u.uid === currentUser?.uid}
+                      title="Hapus profil pengguna"
+                      className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft disabled:opacity-30"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
                   </td>
                 </tr>
               ))

@@ -62,8 +62,12 @@ interface MonevStoreValue {
   reopenMonev: (id: string, alasan: string) => void;
   updateUserStatusRole: (uid: string, role: UserRole, status: UserStatus) => void;
   upsertDudi: (item: DudiItem) => void;
+  deleteDudi: (id: string) => void;
   upsertMurid: (item: MuridItem) => void;
+  deleteMurid: (id: string) => void;
   upsertKompetensi: (item: KompetensiItem) => void;
+  deleteKompetensi: (id: string) => void;
+  deleteUser: (uid: string) => void;
   updateConfig: (next: Omit<InstrumenConfig, "version">) => void;
   addAudit: (aksi: string, target: string, ringkasan: string) => void;
 }
@@ -339,6 +343,54 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
     [addAudit]
   );
 
+  const deleteDudi = useCallback(
+    (id: string) => {
+      setDudi((prev) => prev.filter((d) => d.id !== id));
+      if (isFirebaseConfigured()) {
+        const { db } = getFirebaseClient();
+        deleteDoc(doc(db, "dudi", id)).catch(() => {});
+      }
+      addAudit("DELETE_DUDI", `dudi/${id}`, "Menghapus data DU/DI.");
+    },
+    [addAudit]
+  );
+
+  const deleteMurid = useCallback(
+    (id: string) => {
+      setMurid((prev) => prev.filter((m) => m.id !== id));
+      if (isFirebaseConfigured()) {
+        const { db } = getFirebaseClient();
+        deleteDoc(doc(db, "murid", id)).catch(() => {});
+      }
+      addAudit("DELETE_MURID", `murid/${id}`, "Menghapus data murid.");
+    },
+    [addAudit]
+  );
+
+  const deleteKompetensi = useCallback(
+    (id: string) => {
+      setKompetensi((prev) => prev.filter((k) => k.id !== id));
+      if (isFirebaseConfigured()) {
+        const { db } = getFirebaseClient();
+        deleteDoc(doc(db, "kompetensiKeahlian", id)).catch(() => {});
+      }
+      addAudit("DELETE_KOMPETENSI", `kompetensi/${id}`, "Menghapus kompetensi keahlian.");
+    },
+    [addAudit]
+  );
+
+  const deleteUser = useCallback(
+    (uid: string) => {
+      setUsers((prev) => prev.filter((u) => u.uid !== uid));
+      if (isFirebaseConfigured()) {
+        const { db } = getFirebaseClient();
+        deleteDoc(doc(db, "users", uid)).catch(() => {});
+      }
+      addAudit("DELETE_USER", `users/${uid}`, "Menghapus profil pengguna.");
+    },
+    [addAudit]
+  );
+
   const upsertKompetensi = useCallback(
     (item: KompetensiItem) => {
       setKompetensi((prev) => {
@@ -382,8 +434,12 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         reopenMonev,
         updateUserStatusRole,
         upsertDudi,
+        deleteDudi,
         upsertMurid,
+        deleteMurid,
         upsertKompetensi,
+        deleteKompetensi,
+        deleteUser,
         updateConfig,
         addAudit,
       }}
