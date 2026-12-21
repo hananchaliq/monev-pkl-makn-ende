@@ -5,13 +5,18 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
+  Angry,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Frown,
+  Laugh,
   Lock,
+  Meh,
   Printer,
   RotateCcw,
   Save,
+  Smile,
 } from "lucide-react";
 import {
   DAFTAR_BIDANG_DKV,
@@ -263,66 +268,197 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
     }));
   };
 
+  const SKALA_SPEKTRUM: Array<{
+    nilai: SkalaNilai;
+    kode: string;
+    label: string;
+    deskripsi: string;
+    color: string;
+    bgSoft: string;
+    Icon: typeof Meh;
+  }> = [
+    {
+      nilai: 1,
+      kode: "SK",
+      label: "Sangat Kurang",
+      deskripsi: SKALA_PENILAIAN[0].deskripsi,
+      color: "#EF4444",
+      bgSoft: "rgba(239, 68, 68, 0.16)",
+      Icon: Angry,
+    },
+    {
+      nilai: 2,
+      kode: "K",
+      label: "Kurang",
+      deskripsi: SKALA_PENILAIAN[1].deskripsi,
+      color: "#F97316",
+      bgSoft: "rgba(249, 115, 22, 0.16)",
+      Icon: Frown,
+    },
+    {
+      nilai: 3,
+      kode: "C",
+      label: "Cukup",
+      deskripsi: SKALA_PENILAIAN[2].deskripsi,
+      color: "#6B7280",
+      bgSoft: "rgba(107, 114, 128, 0.18)",
+      Icon: Meh,
+    },
+    {
+      nilai: 4,
+      kode: "B",
+      label: "Baik",
+      deskripsi: SKALA_PENILAIAN[3].deskripsi,
+      color: "#22C55E",
+      bgSoft: "rgba(34, 197, 94, 0.16)",
+      Icon: Smile,
+    },
+    {
+      nilai: 5,
+      kode: "SB",
+      label: "Sangat Baik",
+      deskripsi: SKALA_PENILAIAN[4].deskripsi,
+      color: "#16A34A",
+      bgSoft: "rgba(22, 163, 74, 0.22)",
+      Icon: Laugh,
+    },
+  ];
+
   const renderIndikatorTable = (
     section: "monitoringUmum" | "kompetensiSkor" | "sikapKerja",
     items: IndikatorItem[]
   ) => (
     <div className="space-y-4">
-      <div className="rounded-md bg-surface-soft border border-border px-4 py-2.5 text-xs text-ink-muted flex flex-wrap gap-x-5 gap-y-1">
-        {SKALA_PENILAIAN.map((s) => (
-          <span key={s.nilai} title={s.deskripsi}>
-            <strong className="font-mono text-ink">{s.nilai}</strong> = {s.label}
-          </span>
-        ))}
+      {/* Legend Spektrum Warna */}
+      <div className="rounded-lg bg-ink px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75 border border-white/10">
+        <span className="font-medium text-white/85">Spektrum Warna:</span>
+        <div className="flex flex-wrap items-center gap-3">
+          {SKALA_SPEKTRUM.map((s) => (
+            <span key={s.nilai} className="inline-flex items-center gap-1.5">
+              <span
+                className="w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: s.color }}
+              />
+              <span className="font-mono font-semibold text-white/90">{s.kode}</span>
+            </span>
+          ))}
+        </div>
       </div>
 
-      <div className="rounded-lg border border-border overflow-hidden divide-y divide-border">
+      {/* Kartu Pertanyaan dengan Lingkaran Ekspresi 1-5 */}
+      <div className="space-y-3.5">
         {items.map((item) => {
           const entry = form[section][item.id] ?? { skor: null, catatan: "" };
-          const isFilled = typeof entry.skor === "number";
+          const activeMeta = SKALA_SPEKTRUM.find((s) => s.nilai === entry.skor) ?? null;
+          const numStr = String(item.nomor).padStart(2, "0");
+
           return (
             <div
               key={item.id}
               className={cn(
-                "p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4 transition",
-                isFilled ? "bg-surface" : "bg-surface-soft/35"
+                "rounded-xl bg-ink text-white border transition-colors p-4 sm:p-5 space-y-5",
+                activeMeta
+                  ? "border-accent/50 border-l-4 border-l-accent"
+                  : "border-white/10"
               )}
             >
-              <p className="text-sm text-ink leading-relaxed max-w-2xl">
-                <span className="font-mono text-xs font-semibold text-ink-muted mr-2.5">
-                  {item.nomor}.
+              <p className="text-sm sm:text-[15px] font-medium leading-relaxed text-white">
+                <span className="font-mono font-bold text-accent mr-2">
+                  {numStr}.
                 </span>
                 {item.teks}
               </p>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {SKALA_PENILAIAN.map((s) => {
-                  const active = entry.skor === s.nilai;
-                  return (
-                    <button
-                      key={s.nilai}
-                      type="button"
-                      disabled={isReadOnly}
-                      title={`${s.label}: ${s.deskripsi}`}
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          [section]: {
-                            ...prev[section],
-                            [item.id]: { ...entry, skor: s.nilai as SkalaNilai },
-                          },
-                        }))
-                      }
-                      className={cn(
-                        "w-9 h-9 sm:w-10 sm:h-10 rounded-md border text-sm font-mono font-semibold transition",
-                        active
-                          ? "bg-accent border-accent text-white"
-                          : "bg-surface border-border text-ink hover:border-accent hover:text-accent-text"
-                      )}
-                    >
-                      {s.nilai}
-                    </button>
-                  );
-                })}
+
+              {/* Baris 5 Lingkaran Ekspresi + Garis Spektrum */}
+              <div className="relative px-1 sm:px-4">
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:block absolute left-10 right-10 top-[26px] h-[3px] rounded-full opacity-80"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, #EF4444 0%, #F97316 25%, #6B7280 50%, #22C55E 75%, #16A34A 100%)",
+                  }}
+                />
+                <div className="relative z-10 grid grid-cols-5 gap-2">
+                  {SKALA_SPEKTRUM.map((s) => {
+                    const active = entry.skor === s.nilai;
+                    const Icon = s.Icon;
+                    return (
+                      <button
+                        key={s.nilai}
+                        type="button"
+                        disabled={isReadOnly}
+                        title={`${s.nilai} · ${s.label}: ${s.deskripsi}`}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            [section]: {
+                              ...prev[section],
+                              [item.id]: { ...entry, skor: s.nilai },
+                            },
+                          }))
+                        }
+                        className="group flex flex-col items-center gap-2 focus:outline-none disabled:cursor-not-allowed"
+                      >
+                        <div className="relative">
+                          <div
+                            className="w-11 h-11 sm:w-[54px] sm:h-[54px] rounded-full border-2 flex items-center justify-center transition-all duration-200 group-hover:scale-105"
+                            style={{
+                              borderColor: s.color,
+                              backgroundColor: active ? s.color : "#141B18",
+                              boxShadow: active
+                                ? `0 0 22px ${s.color}99`
+                                : "none",
+                            }}
+                          >
+                            <Icon
+                              className="w-5 h-5 sm:w-6 sm:h-6 transition-transform"
+                              style={{ color: active ? "#FFFFFF" : s.color }}
+                            />
+                          </div>
+                          <span
+                            className={cn(
+                              "absolute -top-1 -right-1 w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center border",
+                              active
+                                ? "bg-white text-ink border-white"
+                                : "bg-ink-soft text-white border-white/25"
+                            )}
+                          >
+                            {s.nilai}
+                          </span>
+                        </div>
+                        <span
+                          className={cn(
+                            "text-[11px] font-mono font-semibold tracking-wide transition-colors",
+                            active ? "text-white" : "text-white/60 group-hover:text-white/90"
+                          )}
+                          style={active ? { color: s.color } : undefined}
+                        >
+                          {s.kode}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Footer Pilihan Aktif */}
+              <div className="flex items-center justify-between pt-3 border-t border-white/10 text-xs">
+                <span className="text-white/50">Pilihan aktif:</span>
+                {activeMeta ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 font-semibold"
+                    style={{ color: activeMeta.color }}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: activeMeta.color }}
+                    />
+                    {activeMeta.nilai} · {activeMeta.label}
+                  </span>
+                ) : (
+                  <span className="text-white/40 italic">Belum dipilih</span>
+                )}
               </div>
             </div>
           );
