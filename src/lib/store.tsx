@@ -2,6 +2,14 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  setDoc,
+} from "firebase/firestore";
+import { getFirebaseClient, isFirebaseConfigured } from "./firebase/client";
+import {
   DEFAULT_AMBANG_KATEGORI,
   DEFAULT_BOBOT_MONEV,
   INDIKATOR_DKV_DESAIN,
@@ -13,14 +21,6 @@ import {
   type IndikatorItem,
 } from "./instrument";
 import type { AmbangKategoriConfig, BobotMonevConfig } from "./scoring";
-import {
-  SEED_AUDIT_LOGS,
-  SEED_DUDI,
-  SEED_KOMPETENSI,
-  SEED_MONEV,
-  SEED_MURID,
-  SEED_USERS,
-} from "./seed-data";
 import type {
   AppUser,
   AuditLogItem,
@@ -67,6 +67,11 @@ interface MonevStoreValue {
   addAudit: (aksi: string, target: string, ringkasan: string) => void;
 }
 
+const DEFAULT_KOMPETENSI: KompetensiItem[] = [
+  { id: "pplg", kode: "PPLG", nama: "Pengembangan Perangkat Lunak dan Gim" },
+  { id: "dkv", kode: "DKV", nama: "Desain Komunikasi Visual" },
+];
+
 const DEFAULT_CONFIG: InstrumenConfig = {
   version: 2,
   bobot: DEFAULT_BOBOT_MONEV,
@@ -79,38 +84,27 @@ const DEFAULT_CONFIG: InstrumenConfig = {
   indikatorSikapKerja: INDIKATOR_SIKAP_KERJA,
 };
 
-const STORAGE_KEY = "monev-pkl-makn-ende-v2";
+const SESSION_KEY = "monev-pkl-session-v1";
 const MonevContext = createContext<MonevStoreValue | null>(null);
 
 export function MonevProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
-  const [currentUser, setCurrentUser] = useState<AppUser | null>(SEED_USERS[0]);
-  const [users, setUsers] = useState<AppUser[]>(SEED_USERS);
-  const [dudi, setDudi] = useState<DudiItem[]>(SEED_DUDI);
-  const [murid, setMurid] = useState<MuridItem[]>(SEED_MURID);
-  const [kompetensi, setKompetensi] = useState<KompetensiItem[]>(SEED_KOMPETENSI);
-  const [monev, setMonev] = useState<MonevRecord[]>(SEED_MONEV);
-  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>(SEED_AUDIT_LOGS);
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [dudi, setDudi] = useState<DudiItem[]>([]);
+  const [murid, setMurid] = useState<MuridItem[]>([]);
+  const [kompetensi, setKompetensi] = useState<KompetensiItem[]>(DEFAULT_KOMPETENSI);
+  const [monev, setMonev] = useState<MonevRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [config, setConfig] = useState<InstrumenConfig>(DEFAULT_CONFIG);
 
+  // Restore session user
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed.currentUser !== undefined) setCurrentUser(parsed.currentUser);
-        if (Array.isArray(parsed.users)) setUsers(parsed.users);
-        if (Array.isArray(parsed.dudi)) setDudi(parsed.dudi);
-        if (Array.isArray(parsed.murid)) setMurid(parsed.murid);
-        if (Array.isArray(parsed.kompetensi)) setKompetensi(parsed.kompetensi);
-        if (Array.isArray(parsed.monev)) setMonev(parsed.monev);
-        if (Array.isArray(parsed.auditLogs)) setAuditLogs(parsed.auditLogs);
-        if (parsed.config) {
-          setConfig({ ...DEFAULT_CONFIG, ...parsed.config });
-        }
-      }
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (raw) setCurrentUser(JSON.parse(raw));
     } catch {
-      // ignore invalid localStorage
+      // ignore
     } finally {
       setHydrated(true);
     }
@@ -119,14 +113,84 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ currentUser, users, dudi, murid, kompetensi, monev, auditLogs, config })
-      );
+      if (currentUser) localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      else localStorage.removeItem(SESSION_KEY);
     } catch {
-      // ignore quota errors
+      // ignore
     }
-  }, [hydrated, currentUser, users, dudi, murid, kompetensi, monev, auditLogs, config]);
+  }, [hydrated, currentUser]);
+
+  // Real-time Firestore listeners
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+    const { db } = getFirebaseClient();
+    const unsubs: Array<() => void> = [];
+
+    unsubs.push(
+      onSnapshot(
+        collection(db, "dudi"),
+        (snap) => setDudi(snap.docs.map((d) => d.data() as DudiItem)),
+        () => {}
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, "murid"),
+        (snap) => setMurid(snap.docs.map((d) => d.data() as MuridItem)),
+        () => {}
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, "kompetensiKeahlian"),
+        (snap) => {
+          if (!snap.empty) {
+            setKompetensi(snap.docs.map((d) => d.data() as KompetensiItem));
+          }
+        },
+        () => {}
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, "monev"),
+        (snap) => setMonev(snap.docs.map((d) => d.data() as MonevRecord)),
+        () => {}
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, "users"),
+        (snap) => setUsers(snap.docs.map((d) => d.data() as AppUser)),
+        () => {}
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        collection(db, "auditLogs"),
+        (snap) => {
+          const rows = snap.docs
+            .map((d) => d.data() as AuditLogItem)
+            .sort((a, b) => (a.waktu < b.waktu ? 1 : -1));
+          setAuditLogs(rows);
+        },
+        () => {}
+      )
+    );
+    unsubs.push(
+      onSnapshot(
+        doc(db, "config", "instrumen"),
+        (snap) => {
+          if (snap.exists()) {
+            setConfig({ ...DEFAULT_CONFIG, ...(snap.data() as Partial<InstrumenConfig>) });
+          }
+        },
+        () => {}
+      )
+    );
+
+    return () => unsubs.forEach((u) => u());
+  }, []);
 
   const addAudit = useCallback(
     (aksi: string, target: string, ringkasan: string) => {
@@ -154,7 +218,9 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         : {
             uid: `uid-${normalized.replace(/[^a-z0-9]/g, "-")}`,
             email: normalized,
-            displayName: normalized.startsWith("admin") ? "Admin MAKN Ende" : normalized.split("@")[0],
+            displayName: normalized.startsWith("admin")
+              ? "Admin MAKN Ende"
+              : normalized.split("@")[0],
             role: normalized.startsWith("admin") ? "admin" : "evaluator",
             status: "active",
             createdAt: now,
@@ -166,24 +232,23 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
           ? prev.map((u) => (u.uid === updated.uid ? updated : u))
           : [updated, ...prev]
       );
-      const entry: AuditLogItem = {
-        id: `log-${Date.now()}`,
-        actorUid: updated.uid,
-        actorNama: updated.displayName,
-        aksi: "LOGIN",
-        target: "session",
-        waktu: now,
-        ringkasan: `Login berhasil (${updated.role}, status: ${updated.status}).`,
-      };
-      setAuditLogs((prev) => [entry, ...prev].slice(0, 200));
+      addAudit("LOGIN", "session", `Login berhasil (${updated.role}).`);
       return updated;
     },
-    [users]
+    [users, addAudit]
   );
 
   const logout = useCallback(() => {
     setCurrentUser(null);
   }, []);
+
+  const writeDocSafe = (col: string, id: string, data: unknown) => {
+    if (!isFirebaseConfigured()) return;
+    const { db } = getFirebaseClient();
+    setDoc(doc(db, col, id), data as Record<string, unknown>, { merge: true }).catch(
+      () => {}
+    );
+  };
 
   const upsertMonev = useCallback(
     (record: MonevRecord, actionLabel?: string) => {
@@ -193,6 +258,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
           ? prev.map((m) => (m.id === record.id ? record : m))
           : [record, ...prev];
       });
+      writeDocSafe("monev", record.id, record);
       if (actionLabel) {
         addAudit(
           actionLabel,
@@ -207,6 +273,10 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
   const deleteMonev = useCallback(
     (id: string) => {
       setMonev((prev) => prev.filter((m) => m.id !== id));
+      if (isFirebaseConfigured()) {
+        const { db } = getFirebaseClient();
+        deleteDoc(doc(db, "monev", id)).catch(() => {});
+      }
       addAudit("DELETE_MONEV", `monev/${id}`, "Menghapus draft laporan monev.");
     },
     [addAudit]
@@ -214,13 +284,11 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
 
   const reopenMonev = useCallback(
     (id: string, alasan: string) => {
+      const updatedAt = new Date().toISOString();
       setMonev((prev) =>
-        prev.map((m) =>
-          m.id === id
-            ? { ...m, status: "reopened", updatedAt: new Date().toISOString() }
-            : m
-        )
+        prev.map((m) => (m.id === id ? { ...m, status: "reopened", updatedAt } : m))
       );
+      writeDocSafe("monev", id, { status: "reopened", updatedAt });
       addAudit("REOPEN_MONEV", `monev/${id}`, `Membuka kembali laporan: ${alasan}`);
     },
     [addAudit]
@@ -228,12 +296,11 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
 
   const updateUserStatusRole = useCallback(
     (uid: string, role: UserRole, status: UserStatus) => {
-      setUsers((prev) =>
-        prev.map((u) => (u.uid === uid ? { ...u, role, status } : u))
-      );
+      setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, role, status } : u)));
       if (currentUser?.uid === uid) {
         setCurrentUser((prev) => (prev ? { ...prev, role, status } : null));
       }
+      writeDocSafe("users", uid, { role, status });
       addAudit("UPDATE_USER", `users/${uid}`, `Peran=${role}, status=${status}`);
     },
     [addAudit, currentUser?.uid]
@@ -245,6 +312,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         const exists = prev.some((d) => d.id === item.id);
         return exists ? prev.map((d) => (d.id === item.id ? item : d)) : [item, ...prev];
       });
+      writeDocSafe("dudi", item.id, item);
       addAudit("UPSERT_DUDI", `dudi/${item.id}`, `Simpan DUDI: ${item.nama}`);
     },
     [addAudit]
@@ -256,6 +324,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         const exists = prev.some((m) => m.id === item.id);
         return exists ? prev.map((m) => (m.id === item.id ? item : m)) : [item, ...prev];
       });
+      writeDocSafe("murid", item.id, item);
       addAudit("UPSERT_MURID", `murid/${item.id}`, `Simpan Murid: ${item.nama}`);
     },
     [addAudit]
@@ -267,6 +336,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         const exists = prev.some((k) => k.id === item.id);
         return exists ? prev.map((k) => (k.id === item.id ? item : k)) : [...prev, item];
       });
+      writeDocSafe("kompetensiKeahlian", item.id, item);
       addAudit("UPSERT_KOMPETENSI", `kompetensi/${item.id}`, `Simpan kompetensi: ${item.kode}`);
     },
     [addAudit]
@@ -274,7 +344,11 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
 
   const updateConfig = useCallback(
     (next: Omit<InstrumenConfig, "version">) => {
-      setConfig((prev) => ({ ...next, version: prev.version + 1 }));
+      setConfig((prev) => {
+        const updated = { ...next, version: prev.version + 1 };
+        writeDocSafe("config", "instrumen", updated);
+        return updated;
+      });
       addAudit("UPDATE_CONFIG", "config/instrumen", "Memperbarui soal/bobot/ambang kategori.");
     },
     [addAudit]
