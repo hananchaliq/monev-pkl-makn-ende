@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Clock, LogOut } from "lucide-react";
+import { BrandLogos } from "@/components/brand-logos";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useMonevStore } from "@/lib/store";
 
@@ -15,8 +16,11 @@ export default function MenungguPage() {
       </div>
 
       <div className="motion-enter w-full max-w-md space-y-5 rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-[#121215]">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
-          <Clock className="h-5 w-5" />
+        <div className="flex items-center justify-between gap-3">
+          <BrandLogos size="md" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <Clock className="h-5 w-5" />
+          </div>
         </div>
         <div>
           <h1 className="font-display text-2xl font-bold text-zinc-950 dark:text-white">

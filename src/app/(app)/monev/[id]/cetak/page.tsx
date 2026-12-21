@@ -49,16 +49,35 @@ export default function MonevCetakPage() {
         </button>
       </div>
 
-      {/* Kop Resmi Hemat Tinta */}
-      <header className="text-center border-b-2 border-ink pb-4 space-y-0.5">
-        <p className="text-xs font-semibold tracking-wide text-ink">{KOP_RESMI.baris1}</p>
-        <p className="text-sm font-bold text-ink">{KOP_RESMI.baris2}</p>
-        <p className="font-display text-lg font-bold text-ink">{KOP_RESMI.baris3}</p>
-        <p className="text-xs text-ink-muted">{KOP_RESMI.alamat}</p>
-        <p className="text-xs font-semibold text-accent-text pt-1">
-          INSTRUMEN MONITORING DAN EVALUASI PKL ({data.kompetensiKode}
-          {data.bidangDkv ? ` — ${data.bidangDkv}` : ""}) · {KOP_RESMI.tahunPelajaran}
-        </p>
+      {/* Kop Resmi Dual-Logo Hemat Tinta */}
+      <header className="flex items-center justify-between gap-4 border-b-2 border-zinc-950 pb-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/logo-kemenag.png"
+          alt="Logo Kementerian Agama RI"
+          className="h-16 w-16 shrink-0 object-contain"
+        />
+        <div className="flex-1 text-center space-y-0.5">
+          <p className="text-xs font-semibold tracking-wide text-zinc-900">
+            {KOP_RESMI.baris1}
+          </p>
+          <p className="text-sm font-bold text-zinc-950">{KOP_RESMI.baris2}</p>
+          <p className="font-display text-lg font-bold text-zinc-950">
+            {KOP_RESMI.baris3}
+          </p>
+          <p className="text-xs text-zinc-600">{KOP_RESMI.alamat}</p>
+          <p className="pt-1 text-xs font-bold text-green-700">
+            INSTRUMEN MONITORING DAN EVALUASI PKL ({data.kompetensiKode}
+            {data.bidangDkv ? ` — ${data.bidangDkv}` : ""}) ·{" "}
+            {KOP_RESMI.tahunPelajaran}
+          </p>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/logo-makn.png"
+          alt="Logo MAKN Ende"
+          className="h-16 w-16 shrink-0 object-contain"
+        />
       </header>
 
       {/* A. Identitas */}

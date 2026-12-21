@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { BrandLogos } from "@/components/brand-logos";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useMonevStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -152,11 +153,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Link
           href="/dashboard"
           onClick={() => setSidebarOpen(false)}
-          className="flex items-center gap-2.5"
+          className="flex min-w-0 items-center gap-2.5"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-600 font-display text-sm font-extrabold text-white">
-            M
-          </span>
+          <BrandLogos size="sm" className="gap-1.5" />
           <div className="min-w-0">
             <div className="font-display truncate text-[15px] font-bold leading-tight tracking-tight text-white">
               MAKN Ende

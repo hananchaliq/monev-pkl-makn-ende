@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { BrandLogos } from "@/components/brand-logos";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getFirebaseClient } from "@/lib/firebase/client";
 import { KOP_RESMI } from "@/lib/instrument";
@@ -95,13 +96,70 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-white text-zinc-950 transition-colors duration-200 dark:bg-[#0A0A0B] dark:text-zinc-50">
       <div className="motion-enter grid min-h-screen grid-cols-1 lg:grid-cols-12">
-        {/* LEFT COLUMN: 30% DEEP MATTE BLACK INSTITUTIONAL ANCHOR (exact GuestLayout parity) */}
-        <aside className="flex flex-col justify-between gap-10 border-b border-zinc-800 bg-[#111113] px-6 py-8 text-zinc-50 dark:bg-[#0C0C0E] sm:px-10 lg:col-span-5 lg:border-b-0 lg:border-r lg:px-14 lg:py-12">
-          <div className="flex items-center justify-between gap-4">
+        {/* LEFT COLUMN: 30% DEEP MATTE BLACK INSTITUTIONAL ANCHOR + LIVING MOTION BACKDROP */}
+        <aside className="relative flex flex-col justify-between gap-10 overflow-hidden border-b border-zinc-800 bg-[#111113] px-6 py-8 text-zinc-50 dark:bg-[#0C0C0E] sm:px-10 lg:col-span-5 lg:border-b-0 lg:border-r lg:px-14 lg:py-12">
+          {/* Atmospheric GPU Motion Backdrop (exact parity with HeroAnimatedBackdrop) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
+            <div className="makn-arch-grid-dark absolute inset-0 opacity-80 [mask-image:radial-gradient(ellipse_85%_75%_at_50%_40%,#000_48%,transparent_100%)]" />
+            <div
+              className="hero-aura-a absolute -right-24 -top-24 h-80 w-80 rounded-full blur-[88px]"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(34, 197, 94, 0.24) 0%, rgba(22, 163, 74, 0.08) 50%, transparent 72%)",
+              }}
+            />
+            <div
+              className="hero-aura-b absolute -bottom-24 -left-24 h-72 w-72 rounded-full blur-[84px]"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(21, 128, 61, 0.18) 0%, transparent 70%)",
+              }}
+            />
+            <svg
+              viewBox="0 0 600 800"
+              fill="none"
+              preserveAspectRatio="xMidYMid slice"
+              className="absolute inset-0 h-full w-full opacity-75"
+            >
+              <path
+                d="M-60 640 C 120 520, 260 680, 420 510 C 520 400, 580 430, 660 320"
+                stroke="#22C55E"
+                strokeOpacity="0.18"
+                strokeWidth="1.2"
+              />
+              <path
+                d="M-60 640 C 120 520, 260 680, 420 510 C 520 400, 580 430, 660 320"
+                stroke="#22C55E"
+                strokeOpacity="0.6"
+                strokeWidth="2"
+                strokeLinecap="round"
+                className="hero-beam-flow"
+              />
+              <path
+                d="M-40 160 C 140 240, 280 120, 460 220 C 540 265, 600 200, 660 150"
+                stroke="#16A34A"
+                strokeOpacity="0.4"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                className="hero-beam-flow-slow"
+              />
+              <g className="hero-pulse-node">
+                <circle cx="420" cy="510" r="7" fill="#22C55E" fillOpacity="0.18" />
+                <circle cx="420" cy="510" r="2.6" fill="#22C55E" />
+              </g>
+            </svg>
+            <div className="hero-orbit-slow absolute -right-12 bottom-24 hidden h-36 w-36 rounded-full border border-green-500/20 lg:block">
+              <div className="absolute inset-4 rounded-full border border-dashed border-white/10" />
+              <span className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.8)]" />
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-600 font-display text-base font-extrabold text-white">
-                M
-              </span>
+              <BrandLogos size="md" />
               <div>
                 <div className="font-display text-sm font-bold tracking-tight text-white sm:text-[15px]">
                   MAKN Ende
@@ -117,7 +175,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="my-auto py-4 lg:py-0">
+          <div className="relative z-10 my-auto py-4 lg:py-0">
             <h1 className="font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.03em] text-white sm:text-[34px]">
               Sistem Monitoring &amp; Evaluasi PKL.
             </h1>
@@ -156,7 +214,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="hidden text-xs text-zinc-500 lg:block">
+          <div className="relative z-10 hidden text-xs text-zinc-500 lg:block">
             &copy; 2026 {KOP_RESMI.baris3} · {KOP_RESMI.tahunPelajaran}
           </div>
         </aside>
