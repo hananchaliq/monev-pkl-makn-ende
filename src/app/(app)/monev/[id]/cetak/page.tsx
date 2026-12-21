@@ -30,21 +30,21 @@ export default function MonevCetakPage() {
           : config.indikatorDkvDesain;
 
   return (
-    <div className="space-y-6 bg-surface">
-      <div className="no-print flex items-center justify-between border-b border-border pb-4">
+    <div className="space-y-6 rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-950 dark:border-zinc-800 print:border-0 print:p-0">
+      <div className="no-print flex items-center justify-between border-b border-zinc-200 pb-4">
         <Link
           href={`/monev/${data.id}`}
-          className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-600 hover:text-zinc-950"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="h-4 w-4" />
           Kembali ke form
         </Link>
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-soft"
+          className="motion-press inline-flex cursor-pointer items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
         >
-          <Printer className="w-4 h-4" />
+          <Printer className="h-4 w-4" />
           Cetak / Simpan PDF
         </button>
       </div>

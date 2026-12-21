@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Onest, Schibsted_Grotesk } from "next/font/google";
 import { MonevProvider } from "@/lib/store";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({
+const schibsted = Schibsted_Grotesk({
   subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
   variable: "--font-display",
   display: "swap",
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const onest = Onest({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -27,6 +29,8 @@ export const metadata: Metadata = {
     "Sistem Monitoring dan Evaluasi Praktik Kerja Lapangan Madrasah Aliyah Kejuruan Negeri Ende.",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('makn-theme');if(s==='dark'){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -35,9 +39,13 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${bricolage.variable} ${jakarta.variable} ${jetbrains.variable}`}
+      suppressHydrationWarning
+      className={`${schibsted.variable} ${onest.variable} ${jetbrains.variable}`}
     >
-      <body className="min-h-screen bg-surface text-ink">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen font-sans antialiased">
         <MonevProvider>{children}</MonevProvider>
       </body>
     </html>

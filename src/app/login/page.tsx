@@ -3,26 +3,48 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { AlertCircle, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getFirebaseClient } from "@/lib/firebase/client";
 import { KOP_RESMI } from "@/lib/instrument";
 import { useMonevStore } from "@/lib/store";
 
+const LOGIN_ROLES = [
+  {
+    id: "dudi",
+    label: "Mentor DU/DI",
+    emailLabel: "Email Mentor DU/DI",
+    title: "Masuk Portal DU/DI",
+    placeholder: "wabi@monevpkl.local",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    emailLabel: "Email Administrator",
+    title: "Masuk Panel Admin",
+    placeholder: "admin@local.test",
+  },
+] as const;
+
 export default function LoginPage() {
   const router = useRouter();
   const { loginAsDemo } = useMonevStore();
+  const [roleTab, setRoleTab] = useState<"dudi" | "admin">("dudi");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const activeRole =
+    LOGIN_ROLES.find((r) => r.id === roleTab) ?? LOGIN_ROLES[0];
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !password) {
-      setError("Masukkan email/username dan kata sandi.");
+      setError("Masukkan email dan kata sandi.");
       return;
     }
 
@@ -53,7 +75,10 @@ export default function LoginPage() {
         setError(
           "Login Email/Password belum diaktifkan di Firebase Authentication. Hubungi admin."
         );
-      } else if (code === "auth/api-key-not-valid" || code === "auth/invalid-api-key") {
+      } else if (
+        code === "auth/api-key-not-valid" ||
+        code === "auth/invalid-api-key"
+      ) {
         setError(
           "Konfigurasi Firebase (NEXT_PUBLIC_FIREBASE_API_KEY) belum terpasang di Vercel."
         );
@@ -68,118 +93,208 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-surface">
-      {/* Panel Identitas Resmi (Gelap 30%) */}
-      <aside className="lg:col-span-5 bg-ink text-white p-8 lg:p-14 flex flex-col justify-between">
-        <div>
-          <div className="inline-flex items-center gap-2 border border-white/15 bg-ink-soft px-3 py-1.5 rounded text-xs font-mono tracking-wide">
-            <ShieldCheck className="w-4 h-4 text-accent" />
-            <span>MONEV PKL · TP 2026/2027</span>
-          </div>
-
-          <h1 className="font-display text-3xl lg:text-4xl font-semibold mt-10 leading-[1.15] tracking-tight">
-            Sistem Monitoring dan Evaluasi PKL
-          </h1>
-          <p className="text-white/75 mt-5 text-sm leading-relaxed max-w-md">
-            Portal resmi pengisian, rekapitulasi, dan pengesahan instrumen
-            monitoring Praktik Kerja Lapangan untuk program keahlian{" "}
-            <strong className="text-white font-medium">PPLG</strong> dan{" "}
-            <strong className="text-white font-medium">DKV</strong>.
-          </p>
-
-          <dl className="mt-10 space-y-3 border-t border-white/10 pt-6 text-xs">
-            <div className="flex items-start gap-3">
-              <Lock className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+    <div className="min-h-screen bg-white text-zinc-950 transition-colors duration-200 dark:bg-[#0A0A0B] dark:text-zinc-50">
+      <div className="motion-enter grid min-h-screen grid-cols-1 lg:grid-cols-12">
+        {/* LEFT COLUMN: 30% DEEP MATTE BLACK INSTITUTIONAL ANCHOR (exact GuestLayout parity) */}
+        <aside className="flex flex-col justify-between gap-10 border-b border-zinc-800 bg-[#111113] px-6 py-8 text-zinc-50 dark:bg-[#0C0C0E] sm:px-10 lg:col-span-5 lg:border-b-0 lg:border-r lg:px-14 lg:py-12">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-600 font-display text-base font-extrabold text-white">
+                M
+              </span>
               <div>
-                <dt className="font-semibold text-white">Akun Dikelola Admin</dt>
-                <dd className="text-white/65 mt-0.5">
-                  Seluruh akun DU/DI dan evaluator dibuat langsung oleh admin MAKN Ende. Tidak ada pendaftaran mandiri.
-                </dd>
+                <div className="font-display text-sm font-bold tracking-tight text-white sm:text-[15px]">
+                  MAKN Ende
+                </div>
+                <div className="text-xs text-zinc-400">
+                  Kementerian Agama RI
+                </div>
               </div>
             </div>
-          </dl>
-        </div>
 
-        <footer className="mt-12 pt-6 border-t border-white/10 text-xs text-white/65 space-y-1">
-          <p className="font-semibold text-white/90">{KOP_RESMI.baris3}</p>
-          <p>{KOP_RESMI.baris2}</p>
-          <p>{KOP_RESMI.alamat}</p>
-        </footer>
-      </aside>
-
-      {/* Panel Masuk Email & Password (Putih 60%) */}
-      <main className="lg:col-span-7 flex items-center justify-center p-8 lg:p-14 bg-surface">
-        <form onSubmit={handleLogin} className="w-full max-w-sm space-y-6">
-          <div className="space-y-1.5">
-            <h2 className="font-display text-2xl font-semibold text-ink tracking-tight">
-              Masuk ke Portal
-            </h2>
-            <p className="text-sm text-ink-muted">
-              Gunakan email dan kata sandi yang diberikan oleh admin MAKN Ende.
-            </p>
+            <div className="lg:hidden">
+              <ThemeToggle />
+            </div>
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger-soft p-3.5 text-xs text-danger leading-relaxed"
-            >
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>{error}</span>
+          <div className="my-auto py-4 lg:py-0">
+            <h1 className="font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.03em] text-white sm:text-[34px]">
+              Sistem Monitoring &amp; Evaluasi PKL.
+            </h1>
+            <p className="mt-3.5 max-w-md text-sm leading-relaxed text-zinc-400">
+              Akses terpadu untuk mentor DU/DI dan administrator MAKN Ende dalam
+              pengisian, rekapitulasi, dan pengesahan instrumen PKL program
+              keahlian <strong className="text-white">PPLG</strong> dan{" "}
+              <strong className="text-white">DKV</strong>.
+            </p>
+
+            <div className="mt-7 grid grid-cols-3 gap-4 border-t border-zinc-800 pt-5">
+              <div>
+                <div className="num-clean text-lg font-bold text-green-400 sm:text-xl">
+                  Skala 1–5
+                </div>
+                <div className="mt-0.5 text-xs text-zinc-400">
+                  20 / 60 / 20%
+                </div>
+              </div>
+              <div>
+                <div className="num-clean text-lg font-bold text-white sm:text-xl">
+                  2 Jurusan
+                </div>
+                <div className="mt-0.5 text-xs text-zinc-400">
+                  PPLG · DKV
+                </div>
+              </div>
+              <div>
+                <div className="font-display text-lg font-bold text-white sm:text-xl">
+                  Real-time
+                </div>
+                <div className="mt-0.5 text-xs text-zinc-400">
+                  Cloud Firestore
+                </div>
+              </div>
             </div>
-          )}
+          </div>
 
-          <div className="space-y-4">
-            <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-ink">Email</span>
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@maknende.sch.id"
-                className="w-full rounded-md border border-border bg-surface text-ink px-3.5 py-2.5"
-              />
-            </label>
+          <div className="hidden text-xs text-zinc-500 lg:block">
+            &copy; 2026 {KOP_RESMI.baris3} · {KOP_RESMI.tahunPelajaran}
+          </div>
+        </aside>
 
-            <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-ink">Kata Sandi</span>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi"
-                  className="w-full rounded-md border border-border bg-surface text-ink pl-3.5 pr-10 py-2.5"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink p-1"
+        {/* RIGHT COLUMN: 60% PURE WHITE / CARBON FORM WORKSPACE */}
+        <main className="relative flex flex-col items-center justify-center bg-white px-6 py-10 dark:bg-[#121215] sm:px-10 lg:col-span-7 lg:px-14">
+          <div className="absolute right-6 top-6 hidden items-center gap-3 lg:flex">
+            <ThemeToggle />
+          </div>
+
+          <div className="w-full max-w-[400px]">
+            <div className="mb-6">
+              <h2 className="font-display text-2xl font-bold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                {activeRole.title}
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                Pilih peran akun lalu masukkan email dan kata sandi terdaftar.
+              </p>
+            </div>
+
+            {/* ROLE SWITCHER: 30% HIGH-CONTRAST BLACK/WHITE ACTIVE TAB */}
+            <div
+              className="mb-6 grid grid-cols-2 gap-1 rounded-lg border border-zinc-200 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-[#1A1A1F]"
+              role="tablist"
+              aria-label="Pilih peran akun"
+            >
+              {LOGIN_ROLES.map((role) => {
+                const active = roleTab === role.id;
+                return (
+                  <button
+                    key={role.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setRoleTab(role.id)}
+                    className={`motion-press cursor-pointer rounded-md py-2 text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 ${
+                      active
+                        ? "bg-zinc-950 text-white shadow-xs dark:bg-zinc-50 dark:text-zinc-950"
+                        : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                    }`}
+                  >
+                    {role.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-700 dark:text-red-400"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="email"
+                  className="mb-1.5 block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {activeRole.emailLabel}
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="username"
+                  autoFocus
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={activeRole.placeholder}
+                  className="block h-11 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 transition focus:border-green-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-700/20 dark:border-zinc-700 dark:bg-[#0A0A0B] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-green-500 dark:focus:ring-green-500/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="password"
+                  className="mb-1.5 block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300"
+                >
+                  Kata Sandi
+                </label>
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi"
+                    className="block h-11 w-full rounded-lg border border-zinc-300 bg-zinc-50 pl-3.5 pr-11 text-sm text-zinc-950 placeholder:text-zinc-400 transition focus:border-green-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-700/20 dark:border-zinc-700 dark:bg-[#0A0A0B] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-green-500 dark:focus:ring-green-500/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                    aria-label={
+                      showPassword
+                        ? "Sembunyikan kata sandi"
+                        : "Tampilkan kata sandi"
+                    }
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* 10% SHARP GREEN PRIMARY CTA */}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="motion-press inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-lg bg-green-700 px-5 text-sm font-semibold text-white hover:bg-green-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-green-600 dark:hover:bg-green-700 dark:focus-visible:ring-offset-[#121215]"
+                >
+                  {loading ? "Memverifikasi..." : "Masuk Sistem"}
                 </button>
               </div>
-            </label>
+
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-[#17171B] dark:text-zinc-400">
+                Belum punya akun? Akun <strong>Mentor DU/DI</strong> dibuat
+                langsung oleh Administrator {KOP_RESMI.baris3}.
+              </div>
+            </form>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-md bg-ink px-4 py-3 text-sm font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
-          >
-            {loading ? "Memverifikasi akun..." : "Masuk"}
-          </button>
-
-          <p className="text-[11px] text-ink-muted leading-relaxed border-t border-border pt-5">
-            Belum memiliki akun atau lupa kata sandi? Hubungi tim admin PKL {KOP_RESMI.baris3}.
+          <p className="mt-8 text-center text-xs text-zinc-500 lg:hidden">
+            &copy; 2026 MAKN Ende · Sistem Monitoring &amp; Evaluasi PKL
           </p>
-        </form>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

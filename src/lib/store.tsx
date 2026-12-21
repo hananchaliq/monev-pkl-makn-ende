@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import {
   collection,
   deleteDoc,
@@ -60,6 +61,7 @@ interface MonevStoreValue {
   upsertMonev: (record: MonevRecord, actionLabel?: string) => void;
   deleteMonev: (id: string) => void;
   reopenMonev: (id: string, alasan: string) => void;
+  upsertUser: (item: AppUser) => void;
   updateUserStatusRole: (uid: string, role: UserRole, status: UserStatus) => void;
   upsertDudi: (item: DudiItem) => void;
   deleteDudi: (id: string) => void;
@@ -125,84 +127,100 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
     }
   }, [hydrated, currentUser]);
 
-  // Real-time Firestore listeners
+  // Real-time Firestore listeners (re-attached whenever Firebase Auth state becomes signed-in)
   useEffect(() => {
     if (!isFirebaseConfigured()) return;
-    const { db } = getFirebaseClient();
-    const unsubs: Array<() => void> = [];
+    const { auth, db } = getFirebaseClient();
+    let unsubs: Array<() => void> = [];
 
-    unsubs.push(
-      onSnapshot(
-        collection(db, "dudi"),
-        (snap) => {
-          if (!snap.empty) {
-            setDudi(snap.docs.map((d) => d.data() as DudiItem));
-          }
-        },
-        () => {}
-      )
-    );
-    unsubs.push(
-      onSnapshot(
-        collection(db, "murid"),
-        (snap) => setMurid(snap.docs.map((d) => d.data() as MuridItem)),
-        () => {}
-      )
-    );
-    unsubs.push(
-      onSnapshot(
-        collection(db, "kompetensiKeahlian"),
-        (snap) => {
-          if (!snap.empty) {
-            setKompetensi(snap.docs.map((d) => d.data() as KompetensiItem));
-          }
-        },
-        () => {}
-      )
-    );
-    unsubs.push(
-      onSnapshot(
-        collection(db, "monev"),
-        (snap) => setMonev(snap.docs.map((d) => d.data() as MonevRecord)),
-        () => {}
-      )
-    );
-    unsubs.push(
-      onSnapshot(
-        collection(db, "users"),
-        (snap) => {
-          if (!snap.empty) {
-            setUsers(snap.docs.map((d) => d.data() as AppUser));
-          }
-        },
-        () => {}
-      )
-    );
-    unsubs.push(
-      onSnapshot(
-        collection(db, "auditLogs"),
-        (snap) => {
-          const rows = snap.docs
-            .map((d) => d.data() as AuditLogItem)
-            .sort((a, b) => (a.waktu < b.waktu ? 1 : -1));
-          setAuditLogs(rows);
-        },
-        () => {}
-      )
-    );
-    unsubs.push(
-      onSnapshot(
-        doc(db, "config", "instrumen"),
-        (snap) => {
-          if (snap.exists()) {
-            setConfig({ ...DEFAULT_CONFIG, ...(snap.data() as Partial<InstrumenConfig>) });
-          }
-        },
-        () => {}
-      )
-    );
+    const stopListeners = () => {
+      unsubs.forEach((u) => u());
+      unsubs = [];
+    };
 
-    return () => unsubs.forEach((u) => u());
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
+      stopListeners();
+      if (!fbUser) return;
+
+      unsubs.push(
+        onSnapshot(
+          collection(db, "dudi"),
+          (snap) => {
+            if (!snap.empty) {
+              setDudi(snap.docs.map((d) => d.data() as DudiItem));
+            }
+          },
+          () => {}
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collection(db, "murid"),
+          (snap) => setMurid(snap.docs.map((d) => d.data() as MuridItem)),
+          () => {}
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collection(db, "kompetensiKeahlian"),
+          (snap) => {
+            if (!snap.empty) {
+              setKompetensi(snap.docs.map((d) => d.data() as KompetensiItem));
+            }
+          },
+          () => {}
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collection(db, "monev"),
+          (snap) => setMonev(snap.docs.map((d) => d.data() as MonevRecord)),
+          () => {}
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collection(db, "users"),
+          (snap) => {
+            if (!snap.empty) {
+              setUsers(snap.docs.map((d) => d.data() as AppUser));
+            }
+          },
+          () => {}
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collection(db, "auditLogs"),
+          (snap) => {
+            const rows = snap.docs
+              .map((d) => d.data() as AuditLogItem)
+              .sort((a, b) => (a.waktu < b.waktu ? 1 : -1));
+            setAuditLogs(rows);
+          },
+          () => {}
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          doc(db, "config", "instrumen"),
+          (snap) => {
+            if (snap.exists()) {
+              setConfig({
+                ...DEFAULT_CONFIG,
+                ...(snap.data() as Partial<InstrumenConfig>),
+              });
+            }
+          },
+          () => {}
+        )
+      );
+    });
+
+    return () => {
+      stopListeners();
+      unsubAuth();
+    };
   }, []);
 
   const addAudit = useCallback(
@@ -217,6 +235,10 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         ringkasan,
       };
       setAuditLogs((prev) => [entry, ...prev].slice(0, 200));
+      if (isFirebaseConfigured()) {
+        const { db } = getFirebaseClient();
+        setDoc(doc(db, "auditLogs", entry.id), entry).catch(() => {});
+      }
     },
     [currentUser]
   );
@@ -253,6 +275,10 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setCurrentUser(null);
+    if (isFirebaseConfigured()) {
+      const { auth } = getFirebaseClient();
+      signOut(auth).catch(() => {});
+    }
   }, []);
 
   const writeDocSafe = (col: string, id: string, data: unknown) => {
@@ -303,6 +329,20 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
       );
       writeDocSafe("monev", id, { status: "reopened", updatedAt });
       addAudit("REOPEN_MONEV", `monev/${id}`, `Membuka kembali laporan: ${alasan}`);
+    },
+    [addAudit]
+  );
+
+  const upsertUser = useCallback(
+    (item: AppUser) => {
+      setUsers((prev) => {
+        const exists = prev.some((u) => u.uid === item.uid);
+        return exists
+          ? prev.map((u) => (u.uid === item.uid ? item : u))
+          : [item, ...prev];
+      });
+      writeDocSafe("users", item.uid, item);
+      addAudit("UPSERT_USER", `users/${item.uid}`, `Simpan pengguna: ${item.displayName} (${item.role})`);
     },
     [addAudit]
   );
@@ -432,6 +472,7 @@ export function MonevProvider({ children }: { children: React.ReactNode }) {
         upsertMonev,
         deleteMonev,
         reopenMonev,
+        upsertUser,
         updateUserStatusRole,
         upsertDudi,
         deleteDudi,

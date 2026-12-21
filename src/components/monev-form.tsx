@@ -5,22 +5,24 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
-  Angry,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Frown,
-  Laugh,
   Lock,
-  Meh,
   Printer,
   RotateCcw,
-  Save,
-  Smile,
+  Send,
+  ShieldCheck,
 } from "lucide-react";
 import {
+  LIKERT_SPECTRUM,
+  LIKERT_TRACK_GRADIENT,
+  LikertMoodIcon,
+  LikertScalePicker,
+  getSpectrumItem,
+} from "@/components/likert-scale-picker";
+import {
   DAFTAR_BIDANG_DKV,
-  SKALA_PENILAIAN,
   type BidangDkv,
   type IndikatorItem,
   type KompetensiKode,
@@ -87,14 +89,27 @@ function emptyRecord(ownerUid: string, ownerNama: string): MonevRecord {
   };
 }
 
+function getPredicateFromAvg(avg: number | null) {
+  if (avg === null) return { label: "Belum diisi", spectrumScore: 3 };
+  if (avg >= 4.25) return { label: "Sangat Baik", spectrumScore: 5 };
+  if (avg >= 3.5) return { label: "Baik", spectrumScore: 4 };
+  if (avg >= 2.75) return { label: "Cukup", spectrumScore: 3 };
+  if (avg >= 1.75) return { label: "Kurang", spectrumScore: 2 };
+  return { label: "Sangat Kurang", spectrumScore: 1 };
+}
+
 export function MonevForm({ initial }: { initial?: MonevRecord }) {
   const router = useRouter();
-  const { currentUser, dudi, murid, config, upsertMonev, reopenMonev } = useMonevStore();
+  const { currentUser, dudi, murid, config, upsertMonev, reopenMonev } =
+    useMonevStore();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<MonevRecord>(() =>
     initial
       ? initial
-      : emptyRecord(currentUser?.uid ?? "anon", currentUser?.displayName ?? "Evaluator")
+      : emptyRecord(
+          currentUser?.uid ?? "anon",
+          currentUser?.displayName ?? "Evaluator"
+        )
   );
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [reopenReason, setReopenReason] = useState("");
@@ -112,10 +127,8 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
     [murid, scopedDudiId]
   );
 
-  const isReadOnly =
-    form.status === "submitted" && !isAdmin;
+  const isReadOnly = form.status === "submitted" && !isAdmin;
 
-  // Instrumen Bagian II berubah otomatis sesuai Kompetensi (PPLG / DKV + Bidang)
   const activeKompetensiList: IndikatorItem[] = useMemo(() => {
     if (form.kompetensiKode === "PPLG") return config.indikatorPplg;
     if (form.bidangDkv === "Fotografi") return config.indikatorDkvFotografi;
@@ -140,7 +153,40 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
     });
   }, [form, config, activeKompetensiList]);
 
-  // Validasi ketat per langkah: harus diisi semua dulu baru bisa klik Berikutnya
+  // Overall average on 1-5 scale for the live mood orb capsule (matching video)
+  const overallMoodStats = useMemo(() => {
+    const allScores = [
+      ...config.indikatorMonitoringUmum.map((i) => form.monitoringUmum[i.id]?.skor),
+      ...activeKompetensiList.map((i) => form.kompetensiSkor[i.id]?.skor),
+      ...config.indikatorSikapKerja.map((i) => form.sikapKerja[i.id]?.skor),
+    ].filter((s): s is SkalaNilai => typeof s === "number" && s >= 1 && s <= 5);
+
+    const totalIndicators =
+      config.indikatorMonitoringUmum.length +
+      activeKompetensiList.length +
+      config.indikatorSikapKerja.length;
+
+    const avg =
+      allScores.length > 0
+        ? allScores.reduce((a, b) => a + b, 0) / allScores.length
+        : null;
+    const pct =
+      totalIndicators > 0
+        ? Math.round((allScores.length / totalIndicators) * 100)
+        : 0;
+    const pred = getPredicateFromAvg(avg);
+    const mood = getSpectrumItem(pred.spectrumScore);
+
+    return {
+      avg,
+      filled: allScores.length,
+      total: totalIndicators,
+      pct,
+      pred,
+      mood,
+    };
+  }, [form, config, activeKompetensiList]);
+
   const stepValidation = useMemo(() => {
     if (step === 0) {
       const okIdentitas =
@@ -153,7 +199,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
         valid: okIdentitas,
         reason:
           !form.muridId || !form.dudiId
-            ? "Pilih Murid dan DU/DI terlebih dahulu."
+            ? "Pilih Siswa dan DU/DI terlebih dahulu."
             : form.kompetensiKode === "DKV" && !form.bidangDkv
               ? "Pilih bidang pekerjaan DKV (Desain Grafis, Fotografi, atau Videografi)."
               : !form.dudiPembimbing.trim()
@@ -213,15 +259,18 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
       kategori: rekap.kategori,
     },
     updatedAt: new Date().toISOString(),
-    submittedAt: status === "submitted" ? new Date().toISOString() : form.submittedAt,
+    submittedAt:
+      status === "submitted" ? new Date().toISOString() : form.submittedAt,
   });
 
   const handleSaveDraft = () => {
-    const payload = buildPayload(form.status === "reopened" ? "reopened" : "draft");
+    const payload = buildPayload(
+      form.status === "reopened" ? "reopened" : "draft"
+    );
     upsertMonev(payload, "SAVE_DRAFT");
     setForm(payload);
-    setSavedMsg("Draf tersimpan.");
-    setTimeout(() => setSavedMsg(null), 2500);
+    setSavedMsg("Draft evaluasi berhasil disimpan.");
+    setTimeout(() => setSavedMsg(null), 3000);
   };
 
   const handleSubmit = () => {
@@ -281,198 +330,144 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
     }));
   };
 
-  const SKALA_SPEKTRUM: Array<{
-    nilai: SkalaNilai;
-    kode: string;
-    label: string;
-    deskripsi: string;
-    color: string;
-    bgSoft: string;
-    Icon: typeof Meh;
-  }> = [
-    {
-      nilai: 1,
-      kode: "SK",
-      label: "Sangat Kurang",
-      deskripsi: SKALA_PENILAIAN[0].deskripsi,
-      color: "#EF4444",
-      bgSoft: "rgba(239, 68, 68, 0.16)",
-      Icon: Angry,
-    },
-    {
-      nilai: 2,
-      kode: "K",
-      label: "Kurang",
-      deskripsi: SKALA_PENILAIAN[1].deskripsi,
-      color: "#F97316",
-      bgSoft: "rgba(249, 115, 22, 0.16)",
-      Icon: Frown,
-    },
-    {
-      nilai: 3,
-      kode: "C",
-      label: "Cukup",
-      deskripsi: SKALA_PENILAIAN[2].deskripsi,
-      color: "#6B7280",
-      bgSoft: "rgba(107, 114, 128, 0.18)",
-      Icon: Meh,
-    },
-    {
-      nilai: 4,
-      kode: "B",
-      label: "Baik",
-      deskripsi: SKALA_PENILAIAN[3].deskripsi,
-      color: "#22C55E",
-      bgSoft: "rgba(34, 197, 94, 0.16)",
-      Icon: Smile,
-    },
-    {
-      nilai: 5,
-      kode: "SB",
-      label: "Sangat Baik",
-      deskripsi: SKALA_PENILAIAN[4].deskripsi,
-      color: "#16A34A",
-      bgSoft: "rgba(22, 163, 74, 0.22)",
-      Icon: Laugh,
-    },
-  ];
+  const renderSectionMoodHeader = (
+    eyebrow: string,
+    title: string,
+    sectionScores: Array<SkalaNilai | null | undefined>
+  ) => {
+    const valid = sectionScores.filter(
+      (n): n is SkalaNilai => typeof n === "number" && n >= 1 && n <= 5
+    );
+    const avg =
+      valid.length > 0
+        ? valid.reduce((a, b) => a + b, 0) / valid.length
+        : null;
+    const pred = getPredicateFromAvg(avg);
+    const mood = getSpectrumItem(pred.spectrumScore);
+
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
+        <div>
+          <span className="text-xs font-semibold text-green-700 dark:text-green-500">
+            {eyebrow}
+          </span>
+          <h2 className="font-display mt-0.5 text-lg font-bold tracking-tight text-zinc-950 dark:text-white sm:text-xl">
+            {title}
+          </h2>
+        </div>
+
+        {/* Live Animated Mood Score Capsule — exact parity with video */}
+        <div className="flex items-center gap-3 rounded-xl bg-[#111113] px-3.5 py-2 text-white dark:bg-zinc-50 dark:text-zinc-950">
+          <span
+            key={`section-orb-${mood.score}-${valid.length}`}
+            className="likert-pop flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white"
+            style={{
+              background: mood.gradient,
+              boxShadow: mood.glow,
+            }}
+          >
+            <LikertMoodIcon score={mood.score} className="h-6 w-6" animated />
+          </span>
+          <div className="text-right">
+            <div className="text-[10px] opacity-70">Rerata Bagian</div>
+            <div className="num-clean text-lg font-extrabold leading-tight">
+              {avg !== null ? avg.toFixed(2).replace(".", ",") : "0,00"}
+              <span className="ml-1 text-[11px] font-medium opacity-60">
+                / 5,00
+              </span>
+            </div>
+            <div
+              className="text-[10.5px] font-bold"
+              style={{ color: mood.solid }}
+            >
+              {pred.label}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const renderIndikatorTable = (
     section: "monitoringUmum" | "kompetensiSkor" | "sikapKerja",
     items: IndikatorItem[]
   ) => (
     <div className="space-y-4">
-      {/* Legend Spektrum Warna */}
-      <div className="rounded-lg bg-ink px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75 border border-white/10">
-        <span className="font-medium text-white/85">Spektrum Warna:</span>
+      {/* Spectrum Micro-Legend Strip — exact parity with video */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F7F7F7] px-3.5 py-2.5 text-[11.5px] dark:bg-[#17171C]">
+        <span className="font-medium text-zinc-500 dark:text-zinc-400">
+          Spektrum Warna:
+        </span>
         <div className="flex flex-wrap items-center gap-3">
-          {SKALA_SPEKTRUM.map((s) => (
-            <span key={s.nilai} className="inline-flex items-center gap-1.5">
+          {LIKERT_SPECTRUM.map((item) => (
+            <span
+              key={item.score}
+              title={`${item.score} · ${item.label}`}
+              className="inline-flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-300"
+            >
               <span
-                className="w-2.5 h-2.5 rounded-full"
-                style={{ backgroundColor: s.color }}
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ background: item.gradient }}
               />
-              <span className="font-mono font-semibold text-white/90">{s.kode}</span>
+              <span>{item.short}</span>
             </span>
           ))}
         </div>
       </div>
 
-      {/* Kartu Pertanyaan dengan Lingkaran Ekspresi 1-5 */}
+      {/* Interactive Circular Question Cards — exact parity in Light & Dark Mode */}
       <div className="space-y-3.5">
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const entry = form[section][item.id] ?? { skor: null, catatan: "" };
-          const activeMeta = SKALA_SPEKTRUM.find((s) => s.nilai === entry.skor) ?? null;
-          const numStr = String(item.nomor).padStart(2, "0");
+          const current = entry.skor ? getSpectrumItem(entry.skor) : null;
+          const numStr = String(idx + 1).padStart(2, "0");
 
           return (
             <div
               key={item.id}
-              className={cn(
-                "rounded-xl bg-ink text-white border transition-colors p-4 sm:p-5 space-y-5",
-                activeMeta
-                  ? "border-accent/50 border-l-4 border-l-accent"
-                  : "border-white/10"
-              )}
+              className="relative overflow-hidden rounded-xl border border-zinc-200 bg-[#F7F7F7]/80 p-4 pl-5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#17171C] dark:hover:border-zinc-700 sm:p-5 sm:pl-6"
             >
-              <p className="text-sm sm:text-[15px] font-medium leading-relaxed text-white">
-                <span className="font-mono font-bold text-accent mr-2">
-                  {numStr}.
-                </span>
-                {item.teks}
-              </p>
+              {/* Left mood-colored live accent bar */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 w-1 transition-colors duration-300"
+                style={{
+                  backgroundColor: current
+                    ? current.solid
+                    : "rgba(161, 161, 170, 0.3)",
+                }}
+              />
 
-              {/* Baris 5 Lingkaran Ekspresi + Garis Spektrum */}
-              <div className="relative px-1 sm:px-4">
-                <div
-                  aria-hidden="true"
-                  className="hidden sm:block absolute left-10 right-10 top-[26px] h-[3px] rounded-full opacity-80"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, #EF4444 0%, #F97316 25%, #6B7280 50%, #22C55E 75%, #16A34A 100%)",
-                  }}
-                />
-                <div className="relative z-10 grid grid-cols-5 gap-2">
-                  {SKALA_SPEKTRUM.map((s) => {
-                    const active = entry.skor === s.nilai;
-                    const Icon = s.Icon;
-                    return (
-                      <button
-                        key={s.nilai}
-                        type="button"
-                        disabled={isReadOnly}
-                        title={`${s.nilai} · ${s.label}: ${s.deskripsi}`}
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            [section]: {
-                              ...prev[section],
-                              [item.id]: { ...entry, skor: s.nilai },
-                            },
-                          }))
-                        }
-                        className="group flex flex-col items-center gap-2 focus:outline-none disabled:cursor-not-allowed"
-                      >
-                        <div className="relative">
-                          <div
-                            className="w-11 h-11 sm:w-[54px] sm:h-[54px] rounded-full border-2 flex items-center justify-center transition-all duration-200 group-hover:scale-105"
-                            style={{
-                              borderColor: s.color,
-                              backgroundColor: active ? s.color : "#141B18",
-                              boxShadow: active
-                                ? `0 0 22px ${s.color}99`
-                                : "none",
-                            }}
-                          >
-                            <Icon
-                              className="w-5 h-5 sm:w-6 sm:h-6 transition-transform"
-                              style={{ color: active ? "#FFFFFF" : s.color }}
-                            />
-                          </div>
-                          <span
-                            className={cn(
-                              "absolute -top-1 -right-1 w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center border",
-                              active
-                                ? "bg-white text-ink border-white"
-                                : "bg-ink-soft text-white border-white/25"
-                            )}
-                          >
-                            {s.nilai}
-                          </span>
-                        </div>
-                        <span
-                          className={cn(
-                            "text-[11px] font-mono font-semibold tracking-wide transition-colors",
-                            active ? "text-white" : "text-white/60 group-hover:text-white/90"
-                          )}
-                          style={active ? { color: s.color } : undefined}
-                        >
-                          {s.kode}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Footer Pilihan Aktif */}
-              <div className="flex items-center justify-between pt-3 border-t border-white/10 text-xs">
-                <span className="text-white/50">Pilihan aktif:</span>
-                {activeMeta ? (
+              <div className="mb-3.5 flex flex-wrap items-start justify-between gap-2">
+                <p className="flex-1 text-[13.5px] font-semibold leading-snug text-zinc-900 dark:text-zinc-100 sm:text-[14.5px]">
                   <span
-                    className="inline-flex items-center gap-1.5 font-semibold"
-                    style={{ color: activeMeta.color }}
+                    className="num-clean mr-2 font-extrabold transition-colors duration-300"
+                    style={{
+                      color: current ? current.solid : "#71717A",
+                    }}
                   >
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: activeMeta.color }}
-                    />
-                    {activeMeta.nilai} · {activeMeta.label}
+                    {numStr}.
                   </span>
-                ) : (
-                  <span className="text-white/40 italic">Belum dipilih</span>
-                )}
+                  {item.teks}
+                </p>
               </div>
+
+              <LikertScalePicker
+                name={`${section}_${item.id}`}
+                value={entry.skor}
+                readOnly={isReadOnly}
+                onChange={(score) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    [section]: {
+                      ...prev[section],
+                      [item.id]: { ...entry, skor: score },
+                    },
+                  }))
+                }
+                size="sm"
+                ariaLabel={item.teks}
+              />
             </div>
           );
         })}
@@ -480,52 +475,120 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
     </div>
   );
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-display text-2xl lg:text-3xl font-semibold text-ink tracking-tight">
-              {initial ? "Detail Instrumen Monev" : "Instrumen Monev PKL"}
-            </h1>
-            <StatusMonevBadge status={form.status} />
-          </div>
-          <p className="text-xs text-ink-muted mt-1">
-            {savedMsg ? (
-              <span className="text-accent-text font-medium">{savedMsg}</span>
-            ) : (
-              "Skala penilaian 1–5. Setiap bagian wajib dilengkapi sebelum melanjutkan."
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {initial && (
-            <Link
-              href={`/monev/${form.id}/cetak`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-2 text-xs font-medium text-ink hover:border-accent"
-            >
-              <Printer className="w-4 h-4" />
-              Cetak
-            </Link>
-          )}
-          {!isReadOnly && (
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              className="inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-soft"
-            >
-              <Save className="w-4 h-4" />
-              Simpan draf
-            </button>
-          )}
-        </div>
-      </header>
+  const inputClass =
+    "block h-11 w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 transition focus:border-green-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-700/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-[#0A0A0B] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-green-500 dark:focus:ring-green-500/20";
 
-      {/* Stepper Visual Saja (non-clickable) */}
+  const textareaClass =
+    "block w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 transition focus:border-green-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-700/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-[#0A0A0B] dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-green-500 dark:focus:ring-green-500/20";
+
+  return (
+    <div className="space-y-5">
+      {/* Toast Notification (matching EvaluationForm) */}
+      {savedMsg && (
+        <div className="motion-enter fixed bottom-5 right-5 z-50">
+          <div className="flex items-center gap-2 rounded-xl border border-green-700 bg-[#111113] px-4 py-3 text-sm font-semibold text-white shadow-lg dark:bg-zinc-50 dark:text-zinc-950">
+            <CheckCircle2 className="h-5 w-5 text-green-500" />
+            {savedMsg}
+          </div>
+        </div>
+      )}
+
+      {/* Top Split Summary Card (60% White / 30% Black Inverted Anchor — matching EvaluationForm.jsx) */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-[#121215] sm:grid-cols-12">
+        <div className="flex flex-col justify-between gap-2 p-5 sm:col-span-7 sm:p-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-green-700 dark:text-green-500">
+                Instrumen Resmi MAKN Ende · {form.kompetensiKode}
+                {form.bidangDkv ? ` · ${form.bidangDkv}` : ""}
+              </span>
+              <StatusMonevBadge status={form.status} />
+            </div>
+            <h1 className="font-display mt-1 text-xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-2xl">
+              {form.muridNama || (initial ? "Detail Instrumen Monev" : "Formulir Monev PKL")}
+            </h1>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              {form.dudiNama
+                ? `${form.dudiNama} · Periode ${form.periodePkl}`
+                : "Lengkapi identitas dan seluruh indikator skala 1–5 sebelum melanjutkan."}
+            </p>
+          </div>
+          {initial && (
+            <div className="pt-2">
+              <Link
+                href={`/monev/${form.id}/cetak`}
+                className="motion-press inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#18181D] dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Cetak Berkop Resmi
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* 30% Matte Black / Inverted White Live Progress + Mood Orb */}
+        <div className="flex flex-col justify-between gap-3 bg-[#111113] p-5 text-white dark:bg-zinc-50 dark:text-zinc-950 sm:col-span-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <span className="text-xs opacity-75">
+                Progres &amp; Nilai Akhir
+              </span>
+              <div className="num-clean text-2xl font-extrabold leading-tight">
+                {rekap.nilaiAkhir !== null
+                  ? formatScore(rekap.nilaiAkhir, 1).replace(".", ",")
+                  : `${overallMoodStats.filled} / ${overallMoodStats.total}`}
+                {rekap.nilaiAkhir !== null && (
+                  <span className="ml-1.5 text-xs font-semibold opacity-70">
+                    / 100
+                  </span>
+                )}
+              </div>
+              <div
+                className="mt-0.5 text-xs font-bold"
+                style={{ color: overallMoodStats.mood.solid }}
+              >
+                {rekap.kategori ?? overallMoodStats.pred.label}
+              </div>
+            </div>
+
+            <span
+              key={`top-mood-${overallMoodStats.mood.score}-${overallMoodStats.filled}`}
+              title={`Kecenderungan saat ini: ${overallMoodStats.pred.label}`}
+              className="likert-pop flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"
+              style={{
+                background: overallMoodStats.mood.gradient,
+                boxShadow: overallMoodStats.mood.glow,
+              }}
+            >
+              <LikertMoodIcon
+                score={overallMoodStats.mood.score}
+                className="h-6 w-6"
+                animated={overallMoodStats.filled > 0}
+              />
+            </span>
+          </div>
+
+          <div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/20 dark:bg-zinc-950/15">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${overallMoodStats.pct}%`,
+                  background: LIKERT_TRACK_GRADIENT,
+                }}
+              />
+            </div>
+            <p className="num-clean mt-1.5 text-[11.5px] opacity-75">
+              {overallMoodStats.pct}% indikator telah diisi ({overallMoodStats.filled}/{overallMoodStats.total})
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Stepper Visual Saja (non-clickable, scrollable on mobile) */}
       <nav
         aria-label="Tahapan pengisian"
-        className="flex overflow-x-auto gap-2 pb-1 snap-x lg:grid lg:grid-cols-5 lg:overflow-visible select-none"
+        className="flex snap-x gap-2 overflow-x-auto pb-1 select-none lg:grid lg:grid-cols-5 lg:overflow-visible"
       >
         {STEPS.map((label, idx) => {
           const isCurrent = step === idx;
@@ -535,453 +598,525 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
               key={label}
               aria-current={isCurrent ? "step" : undefined}
               className={cn(
-                "min-w-[120px] shrink-0 snap-start rounded-md border px-3 py-2.5 transition",
+                "relative min-w-[126px] shrink-0 snap-start overflow-hidden rounded-xl border px-3.5 py-2.5 transition-colors",
                 isCurrent
-                  ? "bg-ink text-white border-ink"
+                  ? "border-zinc-950 bg-[#111113] text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r before:bg-green-500 dark:border-zinc-200 dark:bg-zinc-50 dark:text-zinc-950"
                   : isDone
-                    ? "bg-accent-soft text-accent-text border-accent/30"
-                    : "bg-surface text-ink-muted border-border"
+                    ? "border-green-700/30 bg-green-700/10 text-green-800 dark:border-green-500/35 dark:bg-green-500/15 dark:text-green-400"
+                    : "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-800 dark:bg-[#121215] dark:text-zinc-400"
               )}
             >
-              <p className="font-mono text-[11px] opacity-80">Tahap {idx + 1}</p>
-              <p className="text-xs font-semibold truncate">{label}</p>
+              <p className="num-clean text-[10.5px] font-semibold opacity-75">
+                0{idx + 1} · Tahap {idx + 1}
+              </p>
+              <p className="font-display truncate text-xs font-bold">{label}</p>
             </div>
           );
         })}
       </nav>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Form Area */}
-        <div className="lg:col-span-8 rounded-lg border border-border bg-surface p-6 space-y-6">
-          {step === 0 && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink">
-                  A. Identitas Siswa dan DU/DI
-                </h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Pemilihan kompetensi keahlian otomatis menyesuaikan instrumen penilaian pada tahap 3.
-                </p>
+      {/* Main Form Card (Full crisp stage matching video) */}
+      <div
+        key={`step-stage-${step}`}
+        className="motion-enter rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-[#121215] sm:p-7 space-y-5"
+      >
+        {step === 0 && (
+          <div className="space-y-5">
+            <div className="border-b border-zinc-200 pb-4 dark:border-zinc-800">
+              <span className="text-xs font-semibold text-green-700 dark:text-green-500">
+                Tahap 01 · Identitas Wajib
+              </span>
+              <h2 className="font-display mt-0.5 text-lg font-bold text-zinc-950 dark:text-white sm:text-xl">
+                A. Identitas Siswa dan DU/DI
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Pemilihan kompetensi keahlian otomatis menyesuaikan indikator penilaian pada tahap 3.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5 text-sm">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Nama Siswa
+                </span>
+                <select
+                  disabled={isReadOnly}
+                  value={form.muridId}
+                  onChange={(e) => handleSelectMurid(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">— Pilih siswa —</option>
+                  {availableMurid.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nama} ({m.kelas}
+                      {m.nis && m.nis !== "-" ? ` · ${m.nis}` : ""})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="space-y-1.5 text-sm">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Nama DU/DI
+                </span>
+                <select
+                  disabled={isReadOnly}
+                  value={form.dudiId}
+                  onChange={(e) => handleSelectDudi(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">— Pilih DU/DI —</option>
+                  {availableDudi.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nama}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="space-y-2 sm:col-span-2">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Kompetensi Keahlian
+                </span>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["PPLG", "DKV"] as KompetensiKode[]).map((kode) => {
+                    const active = form.kompetensiKode === kode;
+                    return (
+                      <button
+                        key={kode}
+                        type="button"
+                        disabled={isReadOnly}
+                        onClick={() => handleKompetensiSwitch(kode)}
+                        className={cn(
+                          "motion-press relative rounded-xl border px-4 py-3 text-left transition-all",
+                          active
+                            ? "border-zinc-950 bg-white shadow-xs before:absolute before:inset-y-2.5 before:left-0 before:w-[3px] before:rounded-r before:bg-green-600 dark:border-zinc-200 dark:bg-[#18181D]"
+                            : "border-zinc-200 bg-[#F7F7F7] text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-[#17171C] dark:text-zinc-400"
+                        )}
+                      >
+                        <p className="font-display text-xs font-extrabold text-zinc-950 dark:text-white">
+                          {kode}
+                        </p>
+                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                          {kode === "PPLG"
+                            ? "Pengembangan Perangkat Lunak & Gim"
+                            : "Desain Komunikasi Visual"}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-ink">Nama Siswa</span>
-                  <select
-                    disabled={isReadOnly}
-                    value={form.muridId}
-                    onChange={(e) => handleSelectMurid(e.target.value)}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
-                  >
-                    <option value="">— Pilih siswa —</option>
-                    {availableMurid.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nama} ({m.kelas}{m.nis && m.nis !== "-" ? ` · ${m.nis}` : ""})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-ink">Nama DU/DI</span>
-                  <select
-                    disabled={isReadOnly}
-                    value={form.dudiId}
-                    onChange={(e) => handleSelectDudi(e.target.value)}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
-                  >
-                    <option value="">— Pilih DU/DI —</option>
-                    {availableDudi.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.nama}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <div className="sm:col-span-2 space-y-2">
-                  <span className="text-sm font-medium text-ink">Kompetensi Keahlian</span>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(["PPLG", "DKV"] as KompetensiKode[]).map((kode) => {
-                      const active = form.kompetensiKode === kode;
+              {form.kompetensiKode === "DKV" && (
+                <div className="space-y-2.5 rounded-xl border border-zinc-200 bg-[#F7F7F7] p-4 dark:border-zinc-800 dark:bg-[#17171C] sm:col-span-2">
+                  <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                    Khusus siswa DKV — Pilih bidang pekerjaan yang ditekuni
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {DAFTAR_BIDANG_DKV.map((bidang: BidangDkv) => {
+                      const active = form.bidangDkv === bidang;
                       return (
                         <button
-                          key={kode}
+                          key={bidang}
                           type="button"
                           disabled={isReadOnly}
-                          onClick={() => handleKompetensiSwitch(kode)}
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              bidangDkv: bidang,
+                              kompetensiSkor: {},
+                            }))
+                          }
                           className={cn(
-                            "rounded-md border px-4 py-3 text-left transition",
+                            "motion-press rounded-lg border px-3 py-2.5 text-xs font-semibold transition",
                             active
-                              ? "border-accent bg-accent-soft text-ink"
-                              : "border-border bg-surface text-ink-muted hover:border-ink/40"
+                              ? "border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950"
+                              : "border-zinc-300 bg-white text-zinc-700 hover:border-green-700 dark:border-zinc-700 dark:bg-[#121215] dark:text-zinc-300"
                           )}
                         >
-                          <p className="font-mono text-xs font-bold">{kode}</p>
-                          <p className="text-xs mt-0.5">
-                            {kode === "PPLG"
-                              ? "Pengembangan Perangkat Lunak & Gim"
-                              : "Desain Komunikasi Visual"}
-                          </p>
+                          {bidang}
                         </button>
                       );
                     })}
                   </div>
                 </div>
-
-                {/* Pilihan Khusus DKV */}
-                {form.kompetensiKode === "DKV" && (
-                  <div className="sm:col-span-2 rounded-md border border-border bg-surface-soft p-4 space-y-2.5">
-                    <p className="text-xs font-semibold text-ink">
-                      Khusus siswa DKV — Pilih bidang pekerjaan yang ditekuni
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {DAFTAR_BIDANG_DKV.map((bidang: BidangDkv) => {
-                        const active = form.bidangDkv === bidang;
-                        return (
-                          <button
-                            key={bidang}
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                bidangDkv: bidang,
-                                kompetensiSkor: {},
-                              }))
-                            }
-                            className={cn(
-                              "rounded-md border px-3 py-2.5 text-xs font-semibold transition",
-                              active
-                                ? "bg-ink text-white border-ink"
-                                : "bg-surface text-ink border-border hover:border-accent"
-                            )}
-                          >
-                            {bidang}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-ink">Tanggal monitoring</span>
-                  <input
-                    type="date"
-                    disabled={isReadOnly}
-                    value={form.tanggal}
-                    onChange={(e) => setForm((p) => ({ ...p, tanggal: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
-                  />
-                </label>
-
-                <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-ink">Nama Mentor / Pembimbing DU/DI</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.dudiPembimbing}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, dudiPembimbing: e.target.value }))
-                    }
-                    placeholder="Nama pembimbing di lokasi"
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
-                  />
-                </label>
-
-                <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-ink">Periode PKL</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.periodePkl}
-                    onChange={(e) => setForm((p) => ({ ...p, periodePkl: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
-                  />
-                </label>
-
-                <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-ink">Guru Pendamping</span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={form.guruPendamping}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, guruPendamping: e.target.value }))
-                    }
-                    placeholder="Opsional"
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink">
-                  C. Bagian I — Monitoring Umum dan Progres PKL ({config.bobot.monitoringUmum}%)
-                </h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Berikan penilaian berdasarkan pengamatan terhadap perkembangan siswa selama PKL.
-                </p>
-              </div>
-              {renderIndikatorTable("monitoringUmum", config.indikatorMonitoringUmum)}
-              <label className="block space-y-1.5 text-sm pt-2">
-                <span className="font-medium text-ink">Catatan / Evaluasi Mentor</span>
-                <textarea
-                  rows={3}
-                  disabled={isReadOnly}
-                  value={form.catatanUmum}
-                  onChange={(e) => setForm((p) => ({ ...p, catatanUmum: e.target.value }))}
-                  className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
-                />
-              </label>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink">
-                  D. Bagian II — Kompetensi {form.kompetensiKode}
-                  {form.bidangDkv ? ` (${form.bidangDkv})` : ""} ({config.bobot.kompetensi}%)
-                </h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Hanya menampilkan indikator sesuai kompetensi dan bidang yang dipilih pada tahap Identitas.
-                </p>
-              </div>
-              {renderIndikatorTable("kompetensiSkor", activeKompetensiList)}
-              <label className="block space-y-1.5 text-sm pt-2">
-                <span className="font-medium text-ink">Catatan Mentor</span>
-                <textarea
-                  rows={3}
-                  disabled={isReadOnly}
-                  value={form.catatanKompetensi}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, catatanKompetensi: e.target.value }))
-                  }
-                  className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
-                />
-              </label>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink">
-                  E. Bagian III — Sikap Kerja dan Profesionalisme ({config.bobot.sikapKerja}%)
-                </h2>
-              </div>
-              {renderIndikatorTable("sikapKerja", config.indikatorSikapKerja)}
-              <div className="grid grid-cols-1 gap-3 pt-2">
-                <label className="block space-y-1 text-sm">
-                  <span className="font-medium text-ink">Kelebihan siswa</span>
-                  <textarea
-                    rows={2}
-                    disabled={isReadOnly}
-                    value={form.catatanSikap.kelebihan}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        catatanSikap: { ...p.catatanSikap, kelebihan: e.target.value },
-                      }))
-                    }
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
-                  />
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span className="font-medium text-ink">Kekurangan siswa</span>
-                  <textarea
-                    rows={2}
-                    disabled={isReadOnly}
-                    value={form.catatanSikap.kekurangan}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        catatanSikap: { ...p.catatanSikap, kekurangan: e.target.value },
-                      }))
-                    }
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
-                  />
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span className="font-medium text-ink">Rekomendasi pengembangan</span>
-                  <textarea
-                    rows={2}
-                    disabled={isReadOnly}
-                    value={form.catatanSikap.rekomendasi}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        catatanSikap: { ...p.catatanSikap, rekomendasi: e.target.value },
-                      }))
-                    }
-                    className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="space-y-5">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Ringkasan & Pengiriman Laporan
-              </h2>
-              <div className="rounded-lg border border-border bg-surface-soft p-4 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-ink-muted">Siswa</p>
-                  <p className="font-semibold text-ink">{form.muridNama}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-muted">DU/DI</p>
-                  <p className="font-semibold text-ink">{form.dudiNama}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-muted">Kompetensi</p>
-                  <p className="font-semibold text-ink">
-                    {form.kompetensiKode}
-                    {form.bidangDkv ? ` — ${form.bidangDkv}` : ""}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-muted">Nilai Akhir</p>
-                  <p className="font-mono font-bold text-accent-text">
-                    {formatScore(rekap.nilaiAkhir, 1)} ({rekap.kategori ?? "-"})
-                  </p>
-                </div>
-              </div>
-
-              {currentUser?.role === "admin" && form.status === "submitted" && (
-                <div className="pt-4 border-t border-border space-y-2">
-                  <label className="block text-xs font-medium text-ink">
-                    Buka kembali laporan (Admin)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={reopenReason}
-                      onChange={(e) => setReopenReason(e.target.value)}
-                      placeholder="Alasan membuka kembali laporan"
-                      className="flex-1 rounded border border-border bg-surface text-ink px-3 py-1.5 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!reopenReason.trim()) return;
-                        reopenMonev(form.id, reopenReason);
-                        setForm((p) => ({ ...p, status: "reopened" }));
-                        setReopenReason("");
-                      }}
-                      className="inline-flex items-center gap-1 rounded bg-warning px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reopen
-                    </button>
-                  </div>
-                </div>
               )}
-            </div>
-          )}
 
-          {/* Gate Warning */}
-          {!isReadOnly && !stepValidation.valid && (
-            <div className="flex items-center gap-2 rounded-md border border-border bg-surface-soft px-3.5 py-2.5 text-xs text-ink-muted">
-              <AlertCircle className="w-4 h-4 shrink-0 text-warning" />
-              <span>{stepValidation.reason}</span>
-            </div>
-          )}
+              <label className="space-y-1.5 text-sm">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Tanggal Monitoring
+                </span>
+                <input
+                  type="date"
+                  disabled={isReadOnly}
+                  value={form.tanggal}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, tanggal: e.target.value }))
+                  }
+                  className={inputClass}
+                />
+              </label>
 
-          {/* Bottom Navigation */}
-          <div className="flex items-center justify-between pt-5 border-t border-border">
+              <label className="space-y-1.5 text-sm">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Nama Mentor / Pembimbing DU/DI
+                </span>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={form.dudiPembimbing}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, dudiPembimbing: e.target.value }))
+                  }
+                  placeholder="Nama pembimbing di lokasi"
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="space-y-1.5 text-sm">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Periode PKL
+                </span>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={form.periodePkl}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, periodePkl: e.target.value }))
+                  }
+                  className={inputClass}
+                />
+              </label>
+
+              <label className="space-y-1.5 text-sm">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Guru Pendamping
+                </span>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={form.guruPendamping}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, guruPendamping: e.target.value }))
+                  }
+                  placeholder="Opsional"
+                  className={inputClass}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-4">
+            {renderSectionMoodHeader(
+              `Coba Klik Lingkaran Ekspresi 1–5 · Bobot ${config.bobot.monitoringUmum}%`,
+              "C. Bagian I — Monitoring Umum dan Progres PKL",
+              config.indikatorMonitoringUmum.map(
+                (i) => form.monitoringUmum[i.id]?.skor
+              )
+            )}
+            {renderIndikatorTable("monitoringUmum", config.indikatorMonitoringUmum)}
+            <label className="block space-y-1.5 pt-2">
+              <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                Catatan / Evaluasi Mentor
+              </span>
+              <textarea
+                rows={3}
+                disabled={isReadOnly}
+                value={form.catatanUmum}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, catatanUmum: e.target.value }))
+                }
+                placeholder="Catatan perkembangan siswa selama monitoring..."
+                className={textareaClass}
+              />
+            </label>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            {renderSectionMoodHeader(
+              `Coba Klik Lingkaran Ekspresi 1–5 · Bobot ${config.bobot.kompetensi}%`,
+              `D. Bagian II — Kompetensi ${form.kompetensiKode}${form.bidangDkv ? ` (${form.bidangDkv})` : ""}`,
+              activeKompetensiList.map((i) => form.kompetensiSkor[i.id]?.skor)
+            )}
+            {renderIndikatorTable("kompetensiSkor", activeKompetensiList)}
+            <label className="block space-y-1.5 pt-2">
+              <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                Catatan Mentor
+              </span>
+              <textarea
+                rows={3}
+                disabled={isReadOnly}
+                value={form.catatanKompetensi}
+                onChange={(e) =>
+                  setForm((p) => ({ ...p, catatanKompetensi: e.target.value }))
+                }
+                placeholder="Catatan penguasaan teknis siswa..."
+                className={textareaClass}
+              />
+            </label>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-4">
+            {renderSectionMoodHeader(
+              `Coba Klik Lingkaran Ekspresi 1–5 · Bobot ${config.bobot.sikapKerja}%`,
+              "E. Bagian III — Sikap Kerja dan Profesionalisme",
+              config.indikatorSikapKerja.map((i) => form.sikapKerja[i.id]?.skor)
+            )}
+            {renderIndikatorTable("sikapKerja", config.indikatorSikapKerja)}
+            <div className="grid grid-cols-1 gap-3 pt-2">
+              <label className="block space-y-1">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Kelebihan siswa
+                </span>
+                <textarea
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={form.catatanSikap.kelebihan}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      catatanSikap: { ...p.catatanSikap, kelebihan: e.target.value },
+                    }))
+                  }
+                  className={textareaClass}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Kekurangan siswa
+                </span>
+                <textarea
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={form.catatanSikap.kekurangan}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      catatanSikap: { ...p.catatanSikap, kekurangan: e.target.value },
+                    }))
+                  }
+                  className={textareaClass}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300">
+                  Rekomendasi pengembangan
+                </span>
+                <textarea
+                  rows={2}
+                  disabled={isReadOnly}
+                  value={form.catatanSikap.rekomendasi}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      catatanSikap: {
+                        ...p.catatanSikap,
+                        rekomendasi: e.target.value,
+                      },
+                    }))
+                  }
+                  className={textareaClass}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-5">
+            <div className="border-b border-zinc-200 pb-4 dark:border-zinc-800">
+              <span className="text-xs font-semibold text-green-700 dark:text-green-500">
+                Tahap 05 · Konfirmasi Akhir
+              </span>
+              <h2 className="font-display mt-0.5 text-lg font-bold text-zinc-950 dark:text-white sm:text-xl">
+                Ringkasan &amp; Pengiriman Laporan
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-200 bg-[#F7F7F7] p-4 text-sm dark:border-zinc-800 dark:bg-[#17171C] sm:grid-cols-2">
+              <div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">Siswa</p>
+                <p className="font-semibold text-zinc-950 dark:text-white">
+                  {form.muridNama}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">DU/DI</p>
+                <p className="font-semibold text-zinc-950 dark:text-white">
+                  {form.dudiNama}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Kompetensi
+                </p>
+                <p className="font-semibold text-zinc-950 dark:text-white">
+                  {form.kompetensiKode}
+                  {form.bidangDkv ? ` — ${form.bidangDkv}` : ""}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Nilai Akhir
+                </p>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <span className="num-clean text-lg font-extrabold text-green-700 dark:text-green-400">
+                    {formatScore(rekap.nilaiAkhir, 1).replace(".", ",")}
+                  </span>
+                  <KategoriBadge kategori={rekap.kategori} />
+                </div>
+              </div>
+            </div>
+
+            {/* Rincian 3 Aspek */}
+            <div className="grid grid-cols-1 divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-[#17171C] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {[
+                { label: "Monitoring Umum", data: rekap.monitoringUmum },
+                { label: `Kompetensi ${form.kompetensiKode}`, data: rekap.kompetensi },
+                { label: "Sikap Kerja", data: rekap.sikapKerja },
+              ].map((row) => (
+                <div key={row.label} className="p-4">
+                  <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    {row.label} ({row.data.bobot}%)
+                  </p>
+                  <p className="num-clean mt-1 text-2xl font-extrabold text-zinc-950 dark:text-white">
+                    {formatScore(row.data.nilaiBerbobot, 1).replace(".", ",")}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Rerata {formatScore(row.data.rataRata, 2).replace(".", ",")} / 5,00
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {isAdmin && form.status === "submitted" && (
+              <div className="space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  Buka kembali laporan (Admin)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={reopenReason}
+                    onChange={(e) => setReopenReason(e.target.value)}
+                    placeholder="Alasan membuka kembali laporan"
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!reopenReason.trim()) return;
+                      reopenMonev(form.id, reopenReason);
+                      setForm((p) => ({ ...p, status: "reopened" }));
+                      setReopenReason("");
+                    }}
+                    className="motion-press inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reopen
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Spectrum Progress + Bottom Action Bar (Exact parity with video!) */}
+        <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <div>
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                {!isReadOnly && !stepValidation.valid ? (
+                  <>
+                    <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <span className="text-amber-700 dark:text-amber-400">
+                      {stepValidation.reason}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-4 w-4 text-green-700 dark:text-green-500" />
+                    <span>
+                      Tersinkronisasi Cloud Firestore · data tersimpan aman
+                    </span>
+                  </>
+                )}
+              </span>
+              <span className="num-clean font-bold text-zinc-900 dark:text-white">
+                {overallMoodStats.pct}%
+              </span>
+            </div>
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${overallMoodStats.pct}%`,
+                  background: LIKERT_TRACK_GRADIENT,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <button
               type="button"
               disabled={step === 0}
               onClick={() => setStep((s) => Math.max(0, s - 1))}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-ink disabled:opacity-40"
+              className="motion-press inline-flex h-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-zinc-300 bg-white px-4 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-[#18181D] dark:text-zinc-100 dark:hover:bg-zinc-800"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="h-4 w-4" />
               Sebelumnya
             </button>
-            {step < STEPS.length - 1 ? (
-              <button
-                type="button"
-                disabled={!isReadOnly && !stepValidation.valid}
-                onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-                className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-ink-soft disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {!isReadOnly && !stepValidation.valid && <Lock className="w-3.5 h-3.5" />}
-                <span>Berikutnya</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            ) : (
-              !isReadOnly && (
+
+            <div className="flex items-center gap-2">
+              {!isReadOnly && (
                 <button
                   type="button"
-                  disabled={!rekap.siapSubmit}
-                  onClick={handleSubmit}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-accent px-5 py-2 text-sm font-semibold text-white hover:bg-accent-text disabled:opacity-40"
+                  onClick={handleSaveDraft}
+                  className="motion-press inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-[#18181D] dark:text-zinc-100 dark:hover:bg-zinc-800"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Kirim Laporan
+                  Simpan Draft
                 </button>
-              )
-            )}
-          </div>
-        </div>
+              )}
 
-        {/* Panel Skor Live (30% Gelap) */}
-        <aside className="lg:col-span-4 rounded-lg bg-ink text-white p-6 space-y-5 lg:sticky lg:top-6">
-          <div>
-            <p className="text-xs text-white/65">Nilai Akhir Otomatis</p>
-            <p className="font-display text-5xl font-semibold tabular-nums mt-1 text-accent">
-              {formatScore(rekap.nilaiAkhir, 1)}
-            </p>
-            <div className="mt-2">
-              <KategoriBadge kategori={rekap.kategori} />
+              {step < STEPS.length - 1 ? (
+                <button
+                  type="button"
+                  disabled={!isReadOnly && !stepValidation.valid}
+                  onClick={() =>
+                    setStep((s) => Math.min(STEPS.length - 1, s + 1))
+                  }
+                  className="motion-press inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-green-700 px-5 text-xs font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-green-600 dark:hover:bg-green-700"
+                >
+                  {!isReadOnly && !stepValidation.valid && (
+                    <Lock className="h-3.5 w-3.5" />
+                  )}
+                  <span>Berikutnya</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              ) : (
+                !isReadOnly && (
+                  <button
+                    type="button"
+                    disabled={!rekap.siapSubmit}
+                    onClick={handleSubmit}
+                    className="motion-press inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-green-700 px-5 text-xs font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-green-600 dark:hover:bg-green-700"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Kirim Evaluasi</span>
+                  </button>
+                )
+              )}
             </div>
           </div>
-
-          <div className="space-y-3 text-sm border-t border-white/15 pt-4">
-            {[
-              { label: "Monitoring Umum", data: rekap.monitoringUmum },
-              {
-                label: `Kompetensi ${form.kompetensiKode}`,
-                data: rekap.kompetensi,
-              },
-              { label: "Sikap Kerja", data: rekap.sikapKerja },
-            ].map((row) => (
-              <div key={row.label} className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-white/80">
-                    {row.label}{" "}
-                    <span className="text-[11px] text-white/50">
-                      ({row.data.bobot}%)
-                    </span>
-                  </span>
-                  <span className="font-mono text-xs tabular-nums text-white">
-                    {row.data.terisi}/{row.data.total} →{" "}
-                    <strong className="text-accent">
-                      {formatScore(row.data.nilaiBerbobot, 1)}
-                    </strong>
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full bg-accent transition-all duration-300"
-                    style={{
-                      width: `${row.data.total ? (row.data.terisi / row.data.total) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </aside>
+        </div>
       </div>
     </div>
   );
