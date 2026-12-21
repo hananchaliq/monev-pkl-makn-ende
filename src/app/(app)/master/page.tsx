@@ -163,7 +163,11 @@ export default function MasterPage() {
                       <td className="px-4 py-2.5 text-right">
                         <button
                           type="button"
-                          onClick={() => deleteDudi(d.id)}
+                          onClick={() => {
+                            if (window.confirm(`Hapus DU/DI "${d.nama}"?`)) {
+                              deleteDudi(d.id);
+                            }
+                          }}
                           title="Hapus DU/DI"
                           className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
                         >
@@ -291,7 +295,11 @@ export default function MasterPage() {
                       <td className="px-4 py-2.5 text-right">
                         <button
                           type="button"
-                          onClick={() => deleteMurid(m.id)}
+                          onClick={() => {
+                            if (window.confirm(`Hapus data murid "${m.nama}"?`)) {
+                              deleteMurid(m.id);
+                            }
+                          }}
                           title="Hapus murid"
                           className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
                         >
@@ -360,7 +368,11 @@ export default function MasterPage() {
                     <td className="px-4 py-2.5 text-right">
                       <button
                         type="button"
-                        onClick={() => deleteKompetensi(k.id)}
+                        onClick={() => {
+                          if (window.confirm(`Hapus kompetensi "${k.kode}"?`)) {
+                            deleteKompetensi(k.id);
+                          }
+                        }}
                         title="Hapus kompetensi"
                         className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft"
                       >

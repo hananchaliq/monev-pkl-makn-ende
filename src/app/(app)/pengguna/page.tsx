@@ -162,7 +162,11 @@ export default function PenggunaPage() {
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() => deleteUser(u.uid)}
+                      onClick={() => {
+                        if (window.confirm(`Hapus profil pengguna "${u.displayName}"?`)) {
+                          deleteUser(u.uid);
+                        }
+                      }}
                       disabled={u.uid === currentUser?.uid}
                       title="Hapus profil pengguna"
                       className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-danger hover:bg-danger-soft disabled:opacity-30"
