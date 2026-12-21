@@ -16,6 +16,7 @@ export interface AppUser {
   displayName: string;
   photoURL?: string;
   nip?: string;
+  dudiId?: string;
   role: UserRole;
   status: UserStatus;
   createdAt: string;

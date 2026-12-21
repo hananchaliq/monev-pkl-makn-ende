@@ -2,19 +2,45 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import type { KompetensiKode } from "@/lib/instrument";
 import { useMonevStore } from "@/lib/store";
 
 export default function MasterPage() {
-  const { currentUser, dudi, murid, kompetensi, upsertDudi, upsertKompetensi } = useMonevStore();
+  const {
+    currentUser,
+    dudi,
+    murid,
+    kompetensi,
+    upsertDudi,
+    upsertMurid,
+    upsertKompetensi,
+  } = useMonevStore();
   const [tab, setTab] = useState<"dudi" | "murid" | "kompetensi">("dudi");
+
+  // State DUDI
   const [namaDudi, setNamaDudi] = useState("");
   const [alamatDudi, setAlamatDudi] = useState("");
+  const [pimpinanDudi, setPimpinanDudi] = useState("");
+  const [pembimbingDudi, setPembimbingDudi] = useState("");
+
+  // State Murid
+  const [namaMurid, setNamaMurid] = useState("");
+  const [nisMurid, setNisMurid] = useState("");
+  const [kelasMurid, setKelasMurid] = useState("");
+  const [kompetensiKode, setKompetensiKode] = useState<KompetensiKode>("PPLG");
+  const [dudiIdMurid, setDudiIdMurid] = useState("");
+  const [periodeMurid, setPeriodeMurid] = useState("Agustus–Desember 2026");
+
+  // State Kompetensi
   const [kodeKomp, setKodeKomp] = useState("");
   const [namaKomp, setNamaKomp] = useState("");
 
   if (currentUser?.role !== "admin") {
     return <p className="text-sm text-danger">Halaman ini khusus admin.</p>;
   }
+
+  const getDudiName = (id: string) =>
+    dudi.find((d) => d.id === id)?.nama ?? "— Belum terhubung —";
 
   return (
     <div className="space-y-6">
@@ -23,14 +49,14 @@ export default function MasterPage() {
           Master Data
         </h1>
         <p className="text-sm text-ink-muted mt-1">
-          Kelola DUDI, murid PKL, dan kompetensi keahlian MAKN Ende.
+          Kelola DU/DI, murid PKL (terhubung ke DU/DI), dan kompetensi keahlian.
         </p>
       </header>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(
           [
-            ["dudi", `DUDI (${dudi.length})`],
+            ["dudi", `DU/DI (${dudi.length})`],
             ["murid", `Murid (${murid.length})`],
             ["kompetensi", `Kompetensi (${kompetensi.length})`],
           ] as const
@@ -52,20 +78,34 @@ export default function MasterPage() {
 
       {tab === "dudi" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-surface-soft p-4 rounded-lg border border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 bg-surface-soft p-4 rounded-lg border border-border">
             <input
               type="text"
               value={namaDudi}
               onChange={(e) => setNamaDudi(e.target.value)}
-              placeholder="Nama DUDI / Instansi"
-              className="rounded border border-border bg-surface px-3 py-2 text-sm"
+              placeholder="Nama DU/DI / Instansi"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={alamatDudi}
               onChange={(e) => setAlamatDudi(e.target.value)}
-              placeholder="Alamat DUDI"
-              className="rounded border border-border bg-surface px-3 py-2 text-sm"
+              placeholder="Alamat DU/DI"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={pimpinanDudi}
+              onChange={(e) => setPimpinanDudi(e.target.value)}
+              placeholder="Nama pimpinan"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={pembimbingDudi}
+              onChange={(e) => setPembimbingDudi(e.target.value)}
+              placeholder="Mentor / pembimbing"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
             />
             <button
               type="button"
@@ -74,19 +114,21 @@ export default function MasterPage() {
                 upsertDudi({
                   id: `d-${Date.now()}`,
                   nama: namaDudi.trim(),
-                  alamat: alamatDudi.trim(),
-                  pimpinan: "-",
-                  pembimbingDefault: "-",
+                  alamat: alamatDudi.trim() || "-",
+                  pimpinan: pimpinanDudi.trim() || "-",
+                  pembimbingDefault: pembimbingDudi.trim() || "-",
                   kontak: "-",
                   aktif: true,
                 });
                 setNamaDudi("");
                 setAlamatDudi("");
+                setPimpinanDudi("");
+                setPembimbingDudi("");
               }}
               className="inline-flex items-center justify-center gap-1.5 rounded bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-text"
             >
               <Plus className="w-4 h-4" />
-              Tambah DUDI
+              Tambah DU/DI
             </button>
           </div>
 
@@ -97,18 +139,26 @@ export default function MasterPage() {
                   <th className="px-4 py-2.5">Nama</th>
                   <th className="px-4 py-2.5">Alamat</th>
                   <th className="px-4 py-2.5">Pimpinan</th>
-                  <th className="px-4 py-2.5">Pembimbing</th>
+                  <th className="px-4 py-2.5">Mentor / Pembimbing</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {dudi.map((d) => (
-                  <tr key={d.id}>
-                    <td className="px-4 py-2.5 font-medium text-ink">{d.nama}</td>
-                    <td className="px-4 py-2.5 text-ink-muted">{d.alamat}</td>
-                    <td className="px-4 py-2.5 text-ink">{d.pimpinan}</td>
-                    <td className="px-4 py-2.5 text-ink">{d.pembimbingDefault}</td>
+                {dudi.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center text-ink-muted text-sm">
+                      Belum ada data DU/DI. Tambahkan di atas.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  dudi.map((d) => (
+                    <tr key={d.id}>
+                      <td className="px-4 py-2.5 font-medium text-ink">{d.nama}</td>
+                      <td className="px-4 py-2.5 text-ink-muted">{d.alamat}</td>
+                      <td className="px-4 py-2.5 text-ink">{d.pimpinan}</td>
+                      <td className="px-4 py-2.5 text-ink">{d.pembimbingDefault}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -116,27 +166,118 @@ export default function MasterPage() {
       )}
 
       {tab === "murid" && (
-        <div className="rounded-lg border border-border overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead>
-              <tr className="border-b border-border bg-surface-soft text-xs text-ink-muted">
-                <th className="px-4 py-2.5">NIS</th>
-                <th className="px-4 py-2.5">Nama Murid</th>
-                <th className="px-4 py-2.5">Kelas</th>
-                <th className="px-4 py-2.5">Kompetensi Keahlian</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {murid.map((m) => (
-                <tr key={m.id}>
-                  <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{m.nis}</td>
-                  <td className="px-4 py-2.5 font-medium text-ink">{m.nama}</td>
-                  <td className="px-4 py-2.5 text-ink">{m.kelas}</td>
-                  <td className="px-4 py-2.5 text-ink-muted">{m.kompetensiKeahlian}</td>
-                </tr>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 bg-surface-soft p-4 rounded-lg border border-border">
+            <input
+              type="text"
+              value={namaMurid}
+              onChange={(e) => setNamaMurid(e.target.value)}
+              placeholder="Nama lengkap murid"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={nisMurid}
+              onChange={(e) => setNisMurid(e.target.value)}
+              placeholder="NIS"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm font-mono"
+            />
+            <input
+              type="text"
+              value={kelasMurid}
+              onChange={(e) => setKelasMurid(e.target.value)}
+              placeholder="Kelas (mis. XI PPLG 1)"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            />
+            <select
+              value={kompetensiKode}
+              onChange={(e) => setKompetensiKode(e.target.value as KompetensiKode)}
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            >
+              <option value="PPLG">PPLG — Pengembangan Perangkat Lunak & Gim</option>
+              <option value="DKV">DKV — Desain Komunikasi Visual</option>
+            </select>
+            <select
+              value={dudiIdMurid}
+              onChange={(e) => setDudiIdMurid(e.target.value)}
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            >
+              <option value="">— Pilih DU/DI penempatan —</option>
+              {dudi.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nama}
+                </option>
               ))}
-            </tbody>
-          </table>
+            </select>
+            <input
+              type="text"
+              value={periodeMurid}
+              onChange={(e) => setPeriodeMurid(e.target.value)}
+              placeholder="Periode PKL"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!namaMurid.trim() || !nisMurid.trim() || !dudiIdMurid) return;
+                upsertMurid({
+                  id: `m-${Date.now()}`,
+                  nama: namaMurid.trim(),
+                  nis: nisMurid.trim(),
+                  kelas: kelasMurid.trim() || "-",
+                  kompetensiKode,
+                  kompetensiKeahlian:
+                    kompetensiKode === "PPLG"
+                      ? "Pengembangan Perangkat Lunak dan Gim"
+                      : "Desain Komunikasi Visual",
+                  dudiId: dudiIdMurid,
+                  periodePkl: periodeMurid.trim() || "Agustus–Desember 2026",
+                  aktif: true,
+                });
+                setNamaMurid("");
+                setNisMurid("");
+                setKelasMurid("");
+                setDudiIdMurid("");
+              }}
+              className="sm:col-span-2 lg:col-span-3 inline-flex items-center justify-center gap-1.5 rounded bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-text"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Murid (Wajib pilih DU/DI)
+            </button>
+          </div>
+
+          <div className="rounded-lg border border-border overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="border-b border-border bg-surface-soft text-xs text-ink-muted">
+                  <th className="px-4 py-2.5">NIS</th>
+                  <th className="px-4 py-2.5">Nama Murid</th>
+                  <th className="px-4 py-2.5">Kelas</th>
+                  <th className="px-4 py-2.5">Kompetensi</th>
+                  <th className="px-4 py-2.5">DU/DI Penempatan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {murid.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-ink-muted text-sm">
+                      Belum ada data murid. Tambahkan DU/DI terlebih dahulu, lalu input murid di atas.
+                    </td>
+                  </tr>
+                ) : (
+                  murid.map((m) => (
+                    <tr key={m.id}>
+                      <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{m.nis}</td>
+                      <td className="px-4 py-2.5 font-medium text-ink">{m.nama}</td>
+                      <td className="px-4 py-2.5 text-ink">{m.kelas}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs text-ink-muted">{m.kompetensiKode}</td>
+                      <td className="px-4 py-2.5 text-ink">{getDudiName(m.dudiId)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -148,14 +289,14 @@ export default function MasterPage() {
               value={kodeKomp}
               onChange={(e) => setKodeKomp(e.target.value)}
               placeholder="Kode (mis. PPLG)"
-              className="rounded border border-border bg-surface px-3 py-2 text-sm"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
             />
             <input
               type="text"
               value={namaKomp}
               onChange={(e) => setNamaKomp(e.target.value)}
               placeholder="Nama kompetensi keahlian"
-              className="rounded border border-border bg-surface px-3 py-2 text-sm"
+              className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm"
             />
             <button
               type="button"
