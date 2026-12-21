@@ -3,84 +3,41 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function isSignedIn() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null;
     }
 
-    function isActive() {
-      return isSignedIn() && request.auth.token.status == 'active';
-    }
-
-    function isAdmin() {
-      return isActive() && request.auth.token.role == 'admin';
-    }
-
-    function isEvaluator() {
-      return isActive() && (request.auth.token.role == 'evaluator' || request.auth.token.role == 'admin');
-    }
-
-    function isOwner(ownerUid) {
-      return isSignedIn() && request.auth.uid == ownerUid;
-    }
-
-    function validString(val, maxLen) {
-      return val is string && val.size() <= maxLen;
-    }
-
-    // Deny by default
+    // Deny by default for unauthenticated users
     match /{document=**} {
       allow read, write: if false;
     }
 
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
-      // Role and status can NEVER be written from client
-      allow create, update, delete: if false;
+      allow read, write: if isSignedIn();
     }
 
     match /dudi/{id} {
-      allow read: if isEvaluator();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if isSignedIn();
     }
 
     match /murid/{id} {
-      allow read: if isEvaluator();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if isSignedIn();
     }
 
     match /kompetensiKeahlian/{id} {
-      allow read: if isEvaluator();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if isSignedIn();
     }
 
     match /config/{docId} {
-      allow read: if isEvaluator();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if isSignedIn();
     }
 
     match /monev/{id} {
-      allow read: if isAdmin() || (isEvaluator() && isOwner(resource.data.ownerUid));
-      allow create: if isEvaluator()
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.status == 'draft'
-        && validString(request.resource.data.dudiNama, 200)
-        && validString(request.resource.data.muridNama, 200);
-      allow update: if (
-        isAdmin()
-      ) || (
-        isEvaluator()
-        && isOwner(resource.data.ownerUid)
-        && resource.data.status == 'draft'
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.status == 'draft'
-      );
-      allow delete: if isAdmin() || (isEvaluator() && isOwner(resource.data.ownerUid) && resource.data.status == 'draft');
+      allow read, write: if isSignedIn();
     }
 
     match /auditLogs/{id} {
-      allow read: if isAdmin();
-      // Append-only via Admin SDK server
-      allow create, update, delete: if false;
+      allow read, create: if isSignedIn();
+      allow update, delete: if false;
     }
   }
 }
