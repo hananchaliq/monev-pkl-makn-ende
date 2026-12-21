@@ -61,7 +61,7 @@ function emptyRecord(ownerUid: string, ownerNama: string): MonevRecord {
     kompetensiKeahlian: "Pengembangan Perangkat Lunak dan Gim",
     bidangDkv: "",
     tanggal: today,
-    periodePkl: "Agustus–Desember 2026",
+    periodePkl: "November–Desember 2026",
     guruPendamping: "",
     monitoringUmum: {},
     catatanUmum: "",
@@ -99,8 +99,21 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [reopenReason, setReopenReason] = useState("");
 
+  const isAdmin = currentUser?.role === "admin";
+  const scopedDudiId = !isAdmin ? currentUser?.dudiId : undefined;
+
+  const availableDudi = useMemo(
+    () => (scopedDudiId ? dudi.filter((d) => d.id === scopedDudiId) : dudi),
+    [dudi, scopedDudiId]
+  );
+
+  const availableMurid = useMemo(
+    () => (scopedDudiId ? murid.filter((m) => m.dudiId === scopedDudiId) : murid),
+    [murid, scopedDudiId]
+  );
+
   const isReadOnly =
-    form.status === "submitted" && currentUser?.role !== "admin";
+    form.status === "submitted" && !isAdmin;
 
   // Instrumen Bagian II berubah otomatis sesuai Kompetensi (PPLG / DKV + Bidang)
   const activeKompetensiList: IndikatorItem[] = useMemo(() => {
@@ -561,9 +574,9 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   >
                     <option value="">— Pilih siswa —</option>
-                    {murid.map((m) => (
+                    {availableMurid.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.nama} ({m.kelas} · {m.nis})
+                        {m.nama} ({m.kelas}{m.nis && m.nis !== "-" ? ` · ${m.nis}` : ""})
                       </option>
                     ))}
                   </select>
@@ -578,7 +591,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                     className="w-full rounded-md border border-border bg-surface text-ink px-3 py-2.5"
                   >
                     <option value="">— Pilih DU/DI —</option>
-                    {dudi.map((d) => (
+                    {availableDudi.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.nama}
                       </option>

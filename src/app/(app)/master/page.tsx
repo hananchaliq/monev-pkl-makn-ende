@@ -29,7 +29,7 @@ export default function MasterPage() {
   const [kelasMurid, setKelasMurid] = useState("");
   const [kompetensiKode, setKompetensiKode] = useState<KompetensiKode>("PPLG");
   const [dudiIdMurid, setDudiIdMurid] = useState("");
-  const [periodeMurid, setPeriodeMurid] = useState("Agustus–Desember 2026");
+  const [periodeMurid, setPeriodeMurid] = useState("November–Desember 2026");
 
   // State Kompetensi
   const [kodeKomp, setKodeKomp] = useState("");
@@ -179,7 +179,7 @@ export default function MasterPage() {
               type="text"
               value={nisMurid}
               onChange={(e) => setNisMurid(e.target.value)}
-              placeholder="NIS"
+              placeholder="NIS (opsional)"
               className="rounded border border-border bg-surface text-ink px-3 py-2 text-sm font-mono"
             />
             <input
@@ -219,11 +219,11 @@ export default function MasterPage() {
             <button
               type="button"
               onClick={() => {
-                if (!namaMurid.trim() || !nisMurid.trim() || !dudiIdMurid) return;
+                if (!namaMurid.trim() || !dudiIdMurid) return;
                 upsertMurid({
                   id: `m-${Date.now()}`,
                   nama: namaMurid.trim(),
-                  nis: nisMurid.trim(),
+                  nis: nisMurid.trim() || "-",
                   kelas: kelasMurid.trim() || "-",
                   kompetensiKode,
                   kompetensiKeahlian:
@@ -231,7 +231,7 @@ export default function MasterPage() {
                       ? "Pengembangan Perangkat Lunak dan Gim"
                       : "Desain Komunikasi Visual",
                   dudiId: dudiIdMurid,
-                  periodePkl: periodeMurid.trim() || "Agustus–Desember 2026",
+                  periodePkl: periodeMurid.trim() || "November–Desember 2026",
                   aktif: true,
                 });
                 setNamaMurid("");

@@ -19,7 +19,11 @@ export default function MonevListPage() {
   const filtered = useMemo(() => {
     const base = isAdmin
       ? monev
-      : monev.filter((m) => m.ownerUid === currentUser?.uid);
+      : monev.filter(
+          (m) =>
+            (currentUser?.dudiId && m.dudiId === currentUser.dudiId) ||
+            m.ownerUid === currentUser?.uid
+        );
 
     return base
       .filter((m) => {
