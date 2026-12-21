@@ -53,8 +53,14 @@ export default function LoginPage() {
         setError(
           "Login Email/Password belum diaktifkan di Firebase Authentication. Hubungi admin."
         );
+      } else if (code === "auth/api-key-not-valid" || code === "auth/invalid-api-key") {
+        setError(
+          "Konfigurasi Firebase (NEXT_PUBLIC_FIREBASE_API_KEY) belum terpasang di Vercel."
+        );
       } else {
-        setError("Gagal masuk. Periksa koneksi internet dan coba kembali.");
+        setError(
+          `Gagal masuk${code ? ` (${code})` : ""}. Periksa konfigurasi Firebase dan coba kembali.`
+        );
       }
     } finally {
       setLoading(false);
