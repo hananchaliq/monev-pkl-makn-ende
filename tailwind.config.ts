@@ -51,6 +51,12 @@ const config: Config = {
           "Roboto",
           "sans-serif",
         ],
+        editorial: [
+          "var(--font-editorial)",
+          "Georgia",
+          "Times New Roman",
+          "serif",
+        ],
         mono: ["var(--font-mono)", "monospace"],
       },
     },

@@ -24,7 +24,10 @@ export default function MenungguPage() {
         </div>
         <div>
           <h1 className="font-display text-2xl font-bold text-zinc-950 dark:text-white">
-            Menunggu persetujuan admin
+            Menunggu{" "}
+            <span className="font-editorial font-semibold text-amber-600 dark:text-amber-400">
+              Persetujuan Admin
+            </span>
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
             Akun{" "}

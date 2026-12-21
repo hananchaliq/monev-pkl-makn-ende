@@ -176,8 +176,15 @@ export default function LoginPage() {
           </div>
 
           <div className="relative z-10 my-auto py-4 lg:py-0">
-            <h1 className="font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.03em] text-white sm:text-[34px]">
-              Sistem Monitoring &amp; Evaluasi PKL.
+            <div className="font-mono-label mb-4 inline-flex items-center gap-2.5 text-[11px] font-semibold text-zinc-300">
+              <span className="h-3.5 w-[2.5px] rounded-full bg-green-500" />
+              <span>Madrasah Aliyah Kejuruan Negeri Ende</span>
+            </div>
+            <h1 className="font-display text-2xl font-extrabold leading-[1.12] tracking-[-0.03em] text-white sm:text-[36px]">
+              Sistem Monitoring &amp;{" "}
+              <span className="font-editorial font-semibold tracking-[-0.015em] text-green-400">
+                Evaluasi PKL.
+              </span>
             </h1>
             <p className="mt-3.5 max-w-md text-sm leading-relaxed text-zinc-400">
               Akses terpadu untuk mentor DU/DI dan administrator MAKN Ende dalam
@@ -191,7 +198,7 @@ export default function LoginPage() {
                 <div className="num-clean text-lg font-bold text-green-400 sm:text-xl">
                   Skala 1–5
                 </div>
-                <div className="mt-0.5 text-xs text-zinc-400">
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
                   20 / 60 / 20%
                 </div>
               </div>
@@ -199,7 +206,7 @@ export default function LoginPage() {
                 <div className="num-clean text-lg font-bold text-white sm:text-xl">
                   2 Jurusan
                 </div>
-                <div className="mt-0.5 text-xs text-zinc-400">
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
                   PPLG · DKV
                 </div>
               </div>
@@ -207,7 +214,7 @@ export default function LoginPage() {
                 <div className="font-display text-lg font-bold text-white sm:text-xl">
                   Real-time
                 </div>
-                <div className="mt-0.5 text-xs text-zinc-400">
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
                   Cloud Firestore
                 </div>
               </div>

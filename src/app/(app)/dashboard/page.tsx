@@ -76,7 +76,7 @@ export default function DashboardPage() {
       {/* ACTION STRIP */}
       <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+          <div className="font-mono-label flex flex-wrap items-center gap-2 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
             <span>{isAdmin ? "Panel Administrator MAKN Ende" : "Portal Mentor DU/DI"}</span>
             <span>·</span>
             <span>TP 2026/2027</span>
@@ -84,7 +84,10 @@ export default function DashboardPage() {
             <span className="text-green-700 dark:text-green-500">Periode Aktif</span>
           </div>
           <h2 className="font-display mt-1.5 text-xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-2xl">
-            Ringkasan Monitoring &amp; Evaluasi PKL
+            Ringkasan Monitoring &amp;{" "}
+            <span className="font-editorial font-semibold tracking-[-0.015em] text-green-700 dark:text-green-500">
+              Evaluasi PKL
+            </span>
           </h2>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
             {isAdmin

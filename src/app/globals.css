@@ -100,10 +100,25 @@ html.dark {
 
 .font-display {
   font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+  font-style: italic;
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 50, "WONK" 0;
+}
+
+.font-mono-label {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .num-clean {
   font-family: var(--font-display);
+  font-optical-sizing: auto;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
