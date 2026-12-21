@@ -63,7 +63,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-surface flex flex-col lg:flex-row">
       {/* Mobile Header (no-print) */}
-      <header className="no-print lg:hidden bg-ink text-white px-4 py-3 flex items-center justify-between border-b border-white/10">
+      <header className="no-print lg:hidden sticky top-0 z-40 bg-ink text-white px-4 py-3 flex items-center justify-between border-b border-white/10">
         <div>
           <span className="font-display font-semibold text-base tracking-tight">
             Monev PKL
@@ -79,6 +79,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </header>
+
+      {/* Mobile Backdrop */}
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Tutup menu"
+          onClick={() => setMobileOpen(false)}
+          className="no-print lg:hidden fixed inset-0 z-40 bg-ink/50"
+        />
+      )}
 
       {/* Sidebar 30% Gelap (no-print) */}
       <aside
@@ -147,7 +157,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content 60% Putih */}
       <main className="flex-1 min-w-0 bg-surface">
-        <div className="max-w-6xl mx-auto px-5 py-6 lg:px-10 lg:py-8">
+        <div className="max-w-6xl mx-auto px-4 py-5 sm:px-6 lg:px-10 lg:py-8">
           {children}
         </div>
       </main>

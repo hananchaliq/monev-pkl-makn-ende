@@ -313,7 +313,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
                         }))
                       }
                       className={cn(
-                        "w-10 h-10 rounded-md border text-sm font-mono font-semibold transition",
+                        "w-9 h-9 sm:w-10 sm:h-10 rounded-md border text-sm font-mono font-semibold transition",
                         active
                           ? "bg-accent border-accent text-white"
                           : "bg-surface border-border text-ink hover:border-accent hover:text-accent-text"
@@ -374,7 +374,10 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
       </header>
 
       {/* Stepper Visual Saja (non-clickable) */}
-      <nav aria-label="Tahapan pengisian" className="grid grid-cols-5 gap-2 select-none">
+      <nav
+        aria-label="Tahapan pengisian"
+        className="flex overflow-x-auto gap-2 pb-1 snap-x lg:grid lg:grid-cols-5 lg:overflow-visible select-none"
+      >
         {STEPS.map((label, idx) => {
           const isCurrent = step === idx;
           const isDone = idx < step;
@@ -383,7 +386,7 @@ export function MonevForm({ initial }: { initial?: MonevRecord }) {
               key={label}
               aria-current={isCurrent ? "step" : undefined}
               className={cn(
-                "rounded-md border px-3 py-2.5 transition",
+                "min-w-[120px] shrink-0 snap-start rounded-md border px-3 py-2.5 transition",
                 isCurrent
                   ? "bg-ink text-white border-ink"
                   : isDone
